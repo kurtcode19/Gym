@@ -10,6 +10,28 @@
 
 An **offline-first mobile front-desk and operations platform** built with Flutter and SQLite for managing day-to-day gym operations — from member check-ins, recurring memberships, and class schedules to personal training packages, trainer payroll, retail point-of-sale, and financial reporting.
 
+<p align="center">
+  <img src="docs/showcase/hero-showcase.jpg" alt="Jay's Fitness UI Showcase — PIN Terminal, Front-Desk Dashboard, and Memberships" width="100%" />
+</p>
+
+---
+
+## Interface Showcase
+
+### Onboarding & Front-Desk PIN Terminal
+First-run security setup paired with a full-screen matte Graphite numeric access terminal.
+
+<p align="center">
+  <img src="docs/showcase/onboarding-security.jpg" alt="Onboarding Setup and Matte Graphite PIN Access Terminal" width="100%" />
+</p>
+
+### Floor Attendance & Financial Analytics
+Live on-floor check-in/check-out tracking alongside period-filtered Net Profit, revenue trends, and income source breakdowns.
+
+<p align="center">
+  <img src="docs/showcase/operations-finance.jpg" alt="Floor Attendance and Financial Report Screens" width="100%" />
+</p>
+
 ---
 
 ## Design System — Graphite, Stone & Brushed Bronze
