@@ -26,10 +26,10 @@ class MembershipStatusService {
         
         final membership = Membership.fromJson(membershipMap);
         final updatedMembership = membership.copyWith(
-          status: MembershipStatus.active,
+          status: 'Active',
         );
         
-        print('🔄 Updating membership status to: ${updatedMembership.status.name}');
+        print('🔄 Updating membership status to: ${updatedMembership.status}');
         
         await _dbHelper.updateMembership(updatedMembership.toJson());
         print('✅ Membership $membershipId activated successfully');
@@ -53,11 +53,11 @@ class MembershipStatusService {
       for (final membershipMap in memberships) {
         final membership = Membership.fromJson(membershipMap);
         
-        if (membership.status == MembershipStatus.active && 
+        if (membership.status.toLowerCase() == 'active' && 
             membership.isExpired) {
           print('🔄 Marking expired membership: ${membership.membershipId}');
           final expiredMembership = membership.copyWith(
-            status: MembershipStatus.expired,
+            status: 'Expired',
           );
           
           await _dbHelper.updateMembership(expiredMembership.toJson());
@@ -77,7 +77,8 @@ class MembershipStatusService {
       final memberships = await _dbHelper.getMemberships();
       return memberships.where((m) {
         final membership = Membership.fromJson(m);
-        return membership.isActive;
+        return membership.status.toLowerCase() == 'active' &&
+            !membership.isExpired;
       }).length;
     } catch (e) {
       print('Error getting active memberships count: $e');

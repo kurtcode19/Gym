@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:gym/utils/app_refresher.dart';
-import 'package:provider/provider.dart';
-import 'package:gym/providers/class_booking_provider.dart';
-import 'package:gym/screens/add_class_booking_screen.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:gym/models/class_booking.dart';
+import 'package:gym/providers/class_booking_provider.dart';
+import 'package:gym/screens/add_class_booking_screen.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/utils/app_refresher.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class ClassBookingsScreen extends StatefulWidget {
   const ClassBookingsScreen({super.key});
@@ -19,59 +21,65 @@ class _ClassBookingsScreenState extends State<ClassBookingsScreen> {
   DateTime? _selectedDay;
   Map<String, int> _currentMonthStats = {};
   List<DetailedClassBooking> _selectedDayBookings = [];
-
-  // 🔁 FIX: keep calendar format in state so the toggle works
   CalendarFormat _calendarFormat = CalendarFormat.week;
 
   @override
   void initState() {
     super.initState();
     _selectedDay = _focusedDay;
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateStatsAndBookings(context);
     });
   }
 
-  Color _getStatusColor(String status) {
+  GymStatusBadge _statusBadge(String status) {
     switch (status.toLowerCase()) {
       case 'confirmed':
-        return Colors.green;
-      case 'cancelled':
-        return Colors.red;
+        return GymStatusBadge(
+          label: status,
+          foreground: AppColors.positive,
+          background: AppColors.positiveSoft,
+        );
       case 'attended':
-        return Colors.blue;
+        return GymStatusBadge(
+          label: status,
+          foreground: AppColors.accent,
+          background: AppColors.accentSoft,
+        );
       case 'no show':
-        return Colors.orange;
+        return GymStatusBadge(
+          label: status,
+          foreground: AppColors.warning,
+          background: AppColors.warningSoft,
+        );
+      case 'cancelled':
+        return GymStatusBadge(
+          label: status,
+          foreground: AppColors.danger,
+          background: AppColors.dangerSoft,
+        );
       default:
-        return Colors.grey;
+        return GymStatusBadge.forStatus(status);
     }
   }
 
   void _updateStatsAndBookings(BuildContext context) {
     final bookingProvider =
         Provider.of<ClassBookingProvider>(context, listen: false);
-
     setState(() {
       _currentMonthStats = bookingProvider.getBookingCountsForMonth(_focusedDay);
-      _selectedDayBookings =
-          bookingProvider.getBookingsForDay(_selectedDay!);
+      _selectedDayBookings = bookingProvider.getBookingsForDay(_selectedDay!);
     });
   }
 
   void _onDaySelected(DateTime selectedDay, DateTime focusedDay) {
     if (!isSameDay(_selectedDay, selectedDay)) {
+      final bookingProvider =
+          Provider.of<ClassBookingProvider>(context, listen: false);
       setState(() {
         _selectedDay = selectedDay;
         _focusedDay = focusedDay;
-      });
-
-      final bookingProvider =
-          Provider.of<ClassBookingProvider>(context, listen: false);
-
-      setState(() {
-        _selectedDayBookings =
-            bookingProvider.getBookingsForDay(_selectedDay!);
+        _selectedDayBookings = bookingProvider.getBookingsForDay(_selectedDay!);
       });
     }
   }
@@ -83,82 +91,38 @@ class _ClassBookingsScreenState extends State<ClassBookingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final bookingProvider = Provider.of<ClassBookingProvider>(context);
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-
-      // --------------------------------------------------------------------
-      // ⭐ PREMIUM APP BAR
-      // --------------------------------------------------------------------
-      appBar: AppBar(
-        title: const Text(
-          "Class Bookings",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
+      appBar: AppBar(title: const Text('Class bookings')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildMonthStatsCard(),
+            const SizedBox(height: 14),
+            _buildCalendar(bookingProvider),
+            const SizedBox(height: 22),
+            GymSectionHeader(
+              title: 'Bookings',
+              trailing: Text(
+                DateFormat('MMMM d').format(_selectedDay!),
+                style: AppTheme.bodyStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.slate,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildBookingsList(bookingProvider),
+          ],
         ),
-        backgroundColor: Colors.white,
-        elevation: 3,
-        shadowColor: Colors.black26,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.black87),
       ),
-
-      body: Column(
-        children: [
-          // ----------------------------------------------------------------
-          // ⭐ PREMIUM HEADER + MINI DASHBOARD
-          // ----------------------------------------------------------------
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
-            decoration: BoxDecoration(
-              color: theme.primaryColor.withOpacity(.08),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(22),
-                bottomRight: Radius.circular(22),
-              ),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withOpacity(.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3))
-              ],
-            ),
-            child: _buildPremiumStatsCard(),
-          ),
-
-          const SizedBox(height: 12),
-
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  _buildCalendar(context, bookingProvider),
-
-                  const SizedBox(height: 22),
-
-                  _buildBookingsHeader(),
-
-                  const SizedBox(height: 12),
-
-                  _buildBookingsList(bookingProvider),
-
-                  const SizedBox(height: 80),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: theme.primaryColor,
-        label: const Text("Book Class"),
-        icon: const Icon(Icons.add),
+        label: const Text('Book class'),
+        icon: const Icon(Icons.add_rounded),
         onPressed: () {
           Navigator.push(
             context,
@@ -169,336 +133,272 @@ class _ClassBookingsScreenState extends State<ClassBookingsScreen> {
     );
   }
 
-  // --------------------------------------------------------------------------
-  // ⭐ PREMIUM MINI DASHBOARD
-  // --------------------------------------------------------------------------
-  Widget _buildPremiumStatsCard() {
-    return Container(
+  Widget _buildMonthStatsCard() {
+    return GymCard(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(.08),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          _statItem("Confirmed", _currentMonthStats["Confirmed"] ?? 0,
-              Colors.green),
-          _verticalDivider(),
-          _statItem("Attended", _currentMonthStats["Attended"] ?? 0,
-              Colors.blue),
-          _verticalDivider(),
-          _statItem("No Show", _currentMonthStats["No Show"] ?? 0,
-              Colors.orange),
-          _verticalDivider(),
-          _statItem("Cancelled", _currentMonthStats["Cancelled"] ?? 0,
-              Colors.red),
+          _statItem('Confirmed', _currentMonthStats['Confirmed'] ?? 0,
+              AppColors.positive),
+          Container(height: 26, width: 1, color: AppColors.border),
+          _statItem('Attended', _currentMonthStats['Attended'] ?? 0,
+              AppColors.accent),
+          Container(height: 26, width: 1, color: AppColors.border),
+          _statItem('No show', _currentMonthStats['No Show'] ?? 0,
+              AppColors.warning),
+          Container(height: 26, width: 1, color: AppColors.border),
+          _statItem('Cancelled', _currentMonthStats['Cancelled'] ?? 0,
+              AppColors.danger),
         ],
       ),
-    );
-  }
-
-  Widget _verticalDivider() {
-    return Container(
-      height: 28,
-      width: 1.2,
-      color: Colors.grey.shade300,
     );
   }
 
   Widget _statItem(String label, int count, Color color) {
-    return Column(
-      children: [
-        Text(
-          count.toString(),
-          style: TextStyle(
-              fontWeight: FontWeight.bold, fontSize: 17, color: color),
-        ),
-        const SizedBox(height: 2),
-        Text(label,
-            style: TextStyle(fontSize: 11, color: Colors.grey[600])),
-      ],
-    );
-  }
-
-  // --------------------------------------------------------------------------
-  // ⭐ PREMIUM CALENDAR WRAPPER (WITH WORKING TOGGLE)
-  // --------------------------------------------------------------------------
-  Widget _buildCalendar(
-      BuildContext context, ClassBookingProvider bookingProvider) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Card(
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: Colors.grey.shade200)),
-        child: TableCalendar(
-          firstDay: DateTime.utc(2020, 1, 1),
-          lastDay: DateTime.utc(2030, 12, 31),
-          focusedDay: _focusedDay,
-
-          // 🔁 use the stateful format instead of a hard-coded one
-          calendarFormat: _calendarFormat,
-
-          availableCalendarFormats: const {
-            CalendarFormat.week: 'Week',
-            CalendarFormat.month: 'Month'
-          },
-
-          selectedDayPredicate: (d) => isSameDay(_selectedDay, d),
-          onDaySelected: _onDaySelected,
-          onPageChanged: _onPageChanged,
-
-          // 🔁 update format when the button is pressed
-          onFormatChanged: (format) {
-            if (_calendarFormat != format) {
-              setState(() {
-                _calendarFormat = format;
-              });
-            }
-          },
-
-          eventLoader: (day) {
-            final normalized =
-                DateTime.utc(day.year, day.month, day.day);
-            return bookingProvider.bookingDates.contains(normalized)
-                ? [true]
-                : [];
-          },
-          calendarStyle: CalendarStyle(
-            todayDecoration: BoxDecoration(
-                color: Colors.blue.shade200, shape: BoxShape.circle),
-            selectedDecoration: const BoxDecoration(
-                color: Colors.blue, shape: BoxShape.circle),
-            markerDecoration: const BoxDecoration(
-                color: Colors.orange, shape: BoxShape.circle),
-            markersMaxCount: 1,
-          ),
-          headerStyle: const HeaderStyle(
-            titleCentered: true,
-            formatButtonVisible: true,
-          ),
-        ),
-      ),
-    );
-  }
-
-  // --------------------------------------------------------------------------
-  // BOOKING LIST HEADER
-  // --------------------------------------------------------------------------
-  Widget _buildBookingsHeader() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Expanded(
+      child: Column(
         children: [
-          Text("Bookings",
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[800])),
           Text(
-            DateFormat('MMMM d').format(_selectedDay!),
-            style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.w500),
+            '$count',
+            style: AppTheme.displayStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: color,
+              tabular: true,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.bodyStyle(fontSize: 11, color: AppColors.slate),
           ),
         ],
       ),
     );
   }
 
-  // --------------------------------------------------------------------------
-  // ⭐ PREMIUM BOOKINGS LIST
-  // --------------------------------------------------------------------------
+  Widget _buildCalendar(ClassBookingProvider bookingProvider) {
+    return GymCard(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: TableCalendar(
+        firstDay: DateTime.utc(2020, 1, 1),
+        lastDay: DateTime.utc(2030, 12, 31),
+        focusedDay: _focusedDay,
+        calendarFormat: _calendarFormat,
+        availableCalendarFormats: const {
+          CalendarFormat.week: 'Week',
+          CalendarFormat.month: 'Month',
+        },
+        selectedDayPredicate: (d) => isSameDay(_selectedDay, d),
+        onDaySelected: _onDaySelected,
+        onPageChanged: _onPageChanged,
+        onFormatChanged: (format) {
+          if (_calendarFormat != format) {
+            setState(() => _calendarFormat = format);
+          }
+        },
+        eventLoader: (day) {
+          final normalized = DateTime.utc(day.year, day.month, day.day);
+          return bookingProvider.bookingDates.contains(normalized)
+              ? [true]
+              : [];
+        },
+        calendarStyle: CalendarStyle(
+          todayDecoration: const BoxDecoration(
+            color: AppColors.accentSoft,
+            shape: BoxShape.circle,
+          ),
+          todayTextStyle: AppTheme.bodyStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: AppColors.accent,
+          ),
+          selectedDecoration: const BoxDecoration(
+            color: AppColors.obsidian,
+            shape: BoxShape.circle,
+          ),
+          markerDecoration: const BoxDecoration(
+            color: AppColors.accent,
+            shape: BoxShape.circle,
+          ),
+          markersMaxCount: 1,
+        ),
+        headerStyle: HeaderStyle(
+          titleCentered: true,
+          formatButtonVisible: true,
+          titleTextStyle: AppTheme.displayStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+          formatButtonDecoration: BoxDecoration(
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          formatButtonTextStyle: AppTheme.bodyStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.obsidian,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBookingsList(ClassBookingProvider bookingProvider) {
     if (_selectedDayBookings.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 40),
-        child: Column(
-          children: [
-            Icon(Icons.calendar_today_outlined,
-                size: 60, color: Colors.grey[300]),
-            const SizedBox(height: 12),
-            Text("No bookings for this day",
-                style: TextStyle(color: Colors.grey[500])),
-          ],
+      return GymEmptyState(
+        icon: Icons.event_available_outlined,
+        title: 'No bookings on this day',
+        message: 'Select another date or book a member into a class.',
+        actionLabel: 'Book class',
+        onAction: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddClassBookingScreen()),
         ),
       );
     }
 
-    return ListView.builder(
+    return ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
       shrinkWrap: true,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: _selectedDayBookings.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (_, i) {
         final db = _selectedDayBookings[i];
         final booking = db.booking;
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.grey.withOpacity(.07),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4))
-            ],
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => AddClassBookingScreen(booking: booking)),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        return GymCard(
+          padding: const EdgeInsets.all(14),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AddClassBookingScreen(booking: booking),
+              ),
+            );
+          },
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 52,
+                child: Column(
+                  children: [
+                    Text(
+                      DateFormat('h:mm').format(db.classScheduleTime),
+                      style: AppTheme.displayStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        tabular: true,
+                      ),
+                    ),
+                    Text(
+                      DateFormat('a').format(db.classScheduleTime),
+                      style: AppTheme.bodyStyle(
+                        fontSize: 11,
+                        color: AppColors.slate,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 44,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: AppColors.border,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      db.className,
+                      style: AppTheme.bodyStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      db.customerFullName,
+                      style: AppTheme.bodyStyle(
+                        fontSize: 13,
+                        color: AppColors.obsidian,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Trainer: ${db.trainerFullName}',
+                      style: AppTheme.bodyStyle(
+                        fontSize: 12,
+                        color: AppColors.slate,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  // TIME MARKER
-                  Column(
-                    children: [
-                      Text(
-                        DateFormat('h:mm').format(db.classScheduleTime),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 16),
+                  _statusBadge(booking.status),
+                  const SizedBox(height: 8),
+                  InkWell(
+                    onTap: () =>
+                        _confirmDelete(context, bookingProvider, booking),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.danger,
+                        size: 18,
                       ),
-                      Text(
-                        DateFormat('a').format(db.classScheduleTime),
-                        style:
-                            TextStyle(color: Colors.grey[500], fontSize: 12),
-                      ),
-                      const SizedBox(height: 4),
-                      Container(
-                        height: 28,
-                        width: 2,
-                        color: Colors.grey[200],
-                      )
-                    ],
-                  ),
-
-                  const SizedBox(width: 16),
-
-                  // DETAILS
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(db.className,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16)),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(Icons.person,
-                                size: 14, color: Colors.grey[600]),
-                            const SizedBox(width: 4),
-                            Text(db.customerFullName,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w500)),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(Icons.sports_gymnastics,
-                                size: 14, color: Colors.grey[500]),
-                            const SizedBox(width: 4),
-                            Text(
-                              "Trainer: ${db.trainerFullName}",
-                              style: TextStyle(
-                                  color: Colors.grey[600], fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ],
                     ),
                   ),
-
-                  // STATUS & MENU
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color:
-                              _getStatusColor(booking.status).withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          booking.status,
-                          style: TextStyle(
-                              color: _getStatusColor(booking.status),
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      InkWell(
-                        onTap: () =>
-                            _confirmDelete(context, bookingProvider, booking),
-                        child: Icon(Icons.delete_outline,
-                            color: Colors.red[300], size: 20),
-                      )
-                    ],
-                  )
                 ],
               ),
-            ),
+            ],
           ),
         );
       },
     );
   }
 
-  // --------------------------------------------------------------------------
-  // DELETE CONFIRMATION
-  // --------------------------------------------------------------------------
-  void _confirmDelete(BuildContext context,
-      ClassBookingProvider bookingProvider, ClassBooking booking) {
+  void _confirmDelete(
+    BuildContext context,
+    ClassBookingProvider bookingProvider,
+    ClassBooking booking,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Cancel Booking?"),
-        content: const Text("Are you sure you want to delete this booking?"),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete booking?'),
+        content: const Text('This class booking will be permanently removed.'),
         actions: [
           TextButton(
-              child: const Text("No"),
-              onPressed: () => Navigator.pop(context)),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child:
-                const Text("Yes, Delete", style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
               bookingProvider.deleteClassBooking(booking.bookingId);
-              Navigator.pop(context);
-
+              Navigator.pop(dialogCtx);
               if (context.mounted) {
                 await AppRefresher.refreshAll(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text("Booking deleted."),
-                ));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Booking deleted.')),
+                );
               }
             },
+            child: const Text('Delete'),
           ),
         ],
       ),

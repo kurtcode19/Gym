@@ -1,13 +1,15 @@
-// lib/screens/add_trainer_package_screen.dart 
+// lib/screens/add_trainer_package_screen.dart
 
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:provider/provider.dart';
-
 import 'package:gym/models/trainer_package.dart';
-import 'package:gym/providers/trainer_package_provider.dart';
 import 'package:gym/providers/customer_provider.dart';
+import 'package:gym/providers/trainer_package_provider.dart';
 import 'package:gym/providers/trainer_provider.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_icons.dart';
+import 'package:gym/widgets/gym_ui.dart';
+import 'package:provider/provider.dart';
 
 class AddTrainerPackageScreen extends StatefulWidget {
   final TrainerPackage? package;
@@ -32,70 +34,21 @@ class _AddTrainerPackageScreenState extends State<AddTrainerPackageScreen> {
     }
   }
 
-  // ------------------------ PREMIUM FIELD DECORATION ------------------------
-  InputDecoration _premiumField(String label, IconData icon,
-      {String? hint, String? prefix}) {
+  InputDecoration _fieldDecoration(
+    String label,
+    GymIconName icon, {
+    String? hint,
+    String? prefix,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
       prefixText: prefix,
-      filled: true,
-      fillColor: Colors.white,
-      prefixIcon: Icon(icon, color: Colors.grey[600]),
-      contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.all(13),
+        child: GymIcon(icon, size: 18, color: AppColors.slate),
       ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.blueAccent, width: 1.5),
-      ),
-    );
-  }
-
-  // ------------------------ SECTION TITLE ------------------------
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6, bottom: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(
-              color: Colors.blueAccent,
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: Colors.black87,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ------------------------ PREMIUM CARD ------------------------
-  Widget _premiumCard(Widget child) {
-    return Card(
-      elevation: 3,
-      shadowColor: Colors.black.withOpacity(.06),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: child,
-      ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     );
   }
 
@@ -108,14 +61,15 @@ class _AddTrainerPackageScreenState extends State<AddTrainerPackageScreen> {
     final customerList = customerProvider.customers;
     final trainerList = trainerProvider.trainers;
 
-    // Defensive: ensure lists are not empty
     if (customerList.isEmpty || trainerList.isEmpty) {
       return Scaffold(
         appBar: AppBar(
           title: const Text("Sell PT Package"),
         ),
-        body: const Center(
-          child: Text("Required data missing. Please sync your database."),
+        body: const GymEmptyState(
+          gymIcon: GymIconName.ticket,
+          title: "Missing Required Data",
+          message: "Required data missing. Please sync your database.",
         ),
       );
     }
@@ -125,7 +79,7 @@ class _AddTrainerPackageScreenState extends State<AddTrainerPackageScreen> {
             'start_date': DateTime.now(),
             'end_date': DateTime.now().add(const Duration(days: 30)),
             'sessions': '10',
-            'price': '0.00'
+            'price': '0.00',
           }
         : {
             'customer_id': widget.package!.customerId,
@@ -140,220 +94,233 @@ class _AddTrainerPackageScreenState extends State<AddTrainerPackageScreen> {
           };
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 6,
-        shadowColor: Colors.black.withOpacity(.08),
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.black),
-        title: Text(
-          isEditing ? "Edit PT Package" : "Sell PT Package",
-          style: const TextStyle(
-              color: Colors.black87, fontWeight: FontWeight.bold),
-        ),
+        title: Text(isEditing ? "Edit PT Package" : "Sell PT Package"),
       ),
-
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: FormBuilder(
           key: _formKey,
           initialValue: initialValues,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _sectionTitle("Participants"),
-              _premiumCard(
-                Column(
-                  children: [
-                    FormBuilderDropdown<String>(
-                      name: 'customer_id',
-                      decoration: _premiumField("Select Member", Icons.person),
-                      validator: (v) => v == null ? "Required" : null,
-                      items: customerList
-                          .map((c) => DropdownMenuItem(
-                                value: c.customerId,
-                                child:
-                                    Text("${c.firstName} ${c.lastName}"),
-                              ))
-                          .toList(),
+              GymFormSection(
+                title: "Participants",
+                children: [
+                  FormBuilderDropdown<String>(
+                    name: 'customer_id',
+                    decoration: _fieldDecoration(
+                      "Select Member",
+                      GymIconName.members,
                     ),
-                    const SizedBox(height: 16),
-                    FormBuilderDropdown<String>(
-                      name: 'trainer_id',
-                      decoration: _premiumField(
-                          "Select Trainer", Icons.sports_gymnastics),
-                      validator: (v) => v == null ? "Required" : null,
-                      items: trainerList
-                          .map((t) => DropdownMenuItem(
-                                value: t.trainerId,
-                                child: Text("${t.firstName} ${t.lastName}"),
-                              ))
-                          .toList(),
+                    validator: (v) => v == null ? "Required" : null,
+                    items: customerList
+                        .map(
+                          (c) => DropdownMenuItem(
+                            value: c.customerId,
+                            child: Text("${c.firstName} ${c.lastName}"),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 14),
+                  FormBuilderDropdown<String>(
+                    name: 'trainer_id',
+                    decoration: _fieldDecoration(
+                      "Select Trainer",
+                      GymIconName.barbell,
                     ),
-                  ],
-                ),
+                    validator: (v) => v == null ? "Required" : null,
+                    items: trainerList
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t.trainerId,
+                            child: Text("${t.firstName} ${t.lastName}"),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 24),
-
-              _sectionTitle("Plan Configuration"),
-              _premiumCard(
-                Column(
-                  children: [
-                    ToggleButtons(
-                      isSelected: [_planType == 0, _planType == 1],
-                      onPressed: (i) {
-                        setState(() {
-                          _planType = i;
-                          _formKey.currentState?.fields['sessions']
-                              ?.didChange(i == 1 ? "Unlimited" : "10");
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      selectedColor: Colors.white,
-                      fillColor: Colors.blueAccent,
-                      children: const [
-                        Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 14),
-                            child: Text("Session-Based")),
-                        Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 14),
-                            child: Text("Unlimited")),
-                      ],
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    if (_planType == 0)
-                      FormBuilderTextField(
-                        name: 'sessions',
-                        decoration:
-                            _premiumField("Number of Sessions", Icons.repeat),
-                        keyboardType: TextInputType.number,
-                        validator: (v) =>
-                            v == null || v.isEmpty ? "Required" : null,
+              const SizedBox(height: 20),
+              GymFormSection(
+                title: "Plan Configuration",
+                children: [
+                  _planTypeSelector(),
+                  if (_planType == 0) ...[
+                    const SizedBox(height: 14),
+                    FormBuilderTextField(
+                      name: 'sessions',
+                      decoration: _fieldDecoration(
+                        "Number of Sessions",
+                        GymIconName.layers,
                       ),
-
-                    const SizedBox(height: 16),
-
-                    FormBuilderDateTimePicker(
-                      name: 'start_date',
-                      inputType: InputType.date,
-                      decoration:
-                          _premiumField("Start Date", Icons.date_range),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    FormBuilderDateTimePicker(
-                      name: 'end_date',
-                      inputType: InputType.date,
-                      decoration:
-                          _premiumField("End Date", Icons.event_busy),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    FormBuilderTextField(
-                      name: 'package_name',
-                      decoration: _premiumField(
-                          "Package Name", Icons.label,
-                          hint: "e.g. 12-Session Promo"),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    FormBuilderTextField(
-                      name: 'price',
-                      decoration: _premiumField("Total Price", Icons.money,
-                          prefix: "₱ "),
-                      keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true),
+                      keyboardType: TextInputType.number,
                       validator: (v) =>
                           v == null || v.isEmpty ? "Required" : null,
                     ),
                   ],
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: _submitButton(isEditing),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blueAccent,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
+                  const SizedBox(height: 14),
+                  FormBuilderDateTimePicker(
+                    name: 'start_date',
+                    inputType: InputType.date,
+                    decoration: _fieldDecoration(
+                      "Start Date",
+                      GymIconName.calendar,
+                    ),
                   ),
-                  child: Text(
-                    isEditing ? "Update Package" : "Activate Package",
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold),
+                  const SizedBox(height: 14),
+                  FormBuilderDateTimePicker(
+                    name: 'end_date',
+                    inputType: InputType.date,
+                    decoration: _fieldDecoration(
+                      "End Date",
+                      GymIconName.calendarCheck,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 14),
+                  FormBuilderTextField(
+                    name: 'package_name',
+                    decoration: _fieldDecoration(
+                      "Package Name",
+                      GymIconName.ticket,
+                      hint: "e.g. 12-Session Promo",
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FormBuilderTextField(
+                    name: 'price',
+                    decoration: _fieldDecoration(
+                      "Total Price",
+                      GymIconName.wallet,
+                      prefix: "₱ ",
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    validator: (v) =>
+                        v == null || v.isEmpty ? "Required" : null,
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 20),
             ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _submitButton(isEditing),
+              child: Text(isEditing ? "Update Package" : "Activate Package"),
+            ),
           ),
         ),
       ),
     );
   }
 
-  // ------------------------ SUBMIT LOGIC (ERROR-PROTECTED) ------------------------
+  Widget _planTypeSelector() {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          _planSegment(0, "Session-Based"),
+          const SizedBox(width: 4),
+          _planSegment(1, "Unlimited"),
+        ],
+      ),
+    );
+  }
+
+  Widget _planSegment(int index, String label) {
+    final selected = _planType == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _planType = index;
+            _formKey.currentState?.fields['sessions']
+                ?.didChange(index == 1 ? "Unlimited" : "10");
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.obsidian : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Text(
+            label,
+            style: AppTheme.bodyStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : AppColors.slate,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   VoidCallback _submitButton(bool isEditing) {
     return () async {
       try {
         if (!(_formKey.currentState?.saveAndValidate() ?? false)) {
-          _toast("Please complete all required fields.");
+          _toast("Please complete all required fields.", isError: true);
           return;
         }
 
         final data = _formKey.currentState!.value;
 
-        // Defensive: ensure customer & trainer selections exist
-        if (data['customer_id'] == null ||
-            data['trainer_id'] == null) {
-          _toast("Customer and trainer must be selected.");
+        if (data['customer_id'] == null || data['trainer_id'] == null) {
+          _toast("Customer and trainer must be selected.", isError: true);
           return;
         }
 
-        // Validate price
-        double? price = double.tryParse(data['price'].toString());
+        final double? price = double.tryParse(data['price'].toString());
         if (price == null || price < 0) {
-          _toast("Invalid price.");
+          _toast("Invalid price.", isError: true);
           return;
         }
 
-        // Validate session count
         int sessions = -1;
         if (_planType == 0) {
           sessions = int.tryParse(data['sessions'].toString()) ?? -1;
           if (sessions <= 0) {
-            _toast("Number of sessions must be a positive number.");
+            _toast(
+              "Number of sessions must be a positive number.",
+              isError: true,
+            );
             return;
           }
         }
 
-        // Validate dates
         final start = data['start_date'];
         final end = data['end_date'];
 
         if (start is! DateTime || end is! DateTime) {
-          _toast("Invalid date format.");
+          _toast("Invalid date format.", isError: true);
           return;
         }
 
         if (end.isBefore(start)) {
-          _toast("End date cannot be before start date.");
+          _toast("End date cannot be before start date.", isError: true);
           return;
         }
 
@@ -375,23 +342,27 @@ class _AddTrainerPackageScreenState extends State<AddTrainerPackageScreen> {
 
         if (isEditing) {
           await provider.updatePackage(pkg);
+          if (!mounted) return;
           _toast("Package updated!");
         } else {
           await provider.addPackage(pkg);
+          if (!mounted) return;
           _toast("Package activated!");
         }
 
         if (mounted) Navigator.pop(context);
       } catch (e) {
-        _toast("Unexpected error: $e");
+        if (mounted) _toast("Unexpected error: $e", isError: true);
       }
     };
   }
 
-  void _toast(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      behavior: SnackBarBehavior.floating,
-    ));
+  void _toast(String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: isError ? AppColors.danger : AppColors.positive,
+      ),
+    );
   }
 }

@@ -1,20 +1,20 @@
 // lib/screens/add_class_booking_screen.dart
-// FINAL VERSION – FIXED VALIDATION + CAPACITY + DATE INDICATORS (OPTION B)
 
 import 'package:flutter/material.dart';
 import 'package:flutter_form_builder/flutter_form_builder.dart';
-import 'package:provider/provider.dart';
-
 import 'package:gym/models/class_booking.dart';
 import 'package:gym/models/customer.dart';
 import 'package:gym/providers/class_booking_provider.dart';
-import 'package:gym/providers/customer_provider.dart';
 import 'package:gym/providers/class_provider.dart';
-import 'package:gym/providers/trainer_provider.dart';
+import 'package:gym/providers/customer_provider.dart';
 import 'package:gym/providers/membership_provider.dart';
 import 'package:gym/providers/trainer_package_provider.dart';
-
+import 'package:gym/providers/trainer_provider.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_icons.dart';
+import 'package:gym/widgets/gym_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 class AddClassBookingScreen extends StatefulWidget {
@@ -47,6 +47,7 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
 
   Future<void> _initialize() async {
     await Future.delayed(const Duration(milliseconds: 150));
+    if (!mounted) return;
 
     final classProvider = Provider.of<ClassProvider>(context, listen: false);
 
@@ -68,6 +69,7 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
 
       _initialValues = {
         "customer_id": widget.booking!.customerId,
+        "class_id": widget.booking!.classId,
         "booking_date": widget.booking!.bookingDate,
         "status": widget.booking!.status,
       };
@@ -89,52 +91,17 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     if (mounted) setState(() {});
   }
 
-  // -----------------------------------------------
-  // Premium UI Components
-  // -----------------------------------------------
-  Widget _premiumCard(Widget child) {
-    return Card(
-      elevation: 2.5,
-      shadowColor: Colors.black.withOpacity(.05),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: child,
-      ),
-    );
-  }
-
-  InputDecoration _premiumField(String label, IconData icon) {
+  InputDecoration _fieldDecoration(String label, GymIconName icon) {
     return InputDecoration(
       labelText: label,
-      filled: true,
-      fillColor: Colors.white,
-      prefixIcon: Icon(icon, color: Colors.grey[700]),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
+      prefixIcon: Padding(
+        padding: const EdgeInsets.all(13),
+        child: GymIcon(icon, size: 18, color: AppColors.slate),
       ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
     );
   }
 
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6, bottom: 8),
-      child: Row(
-        children: [
-          Container(width: 4, height: 18, color: Colors.blueAccent),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // -----------------------------------------------
-  // Active Members Only
-  // -----------------------------------------------
   List<Customer> _activeMembers(BuildContext context) {
     final customers =
         Provider.of<CustomerProvider>(context, listen: false).customers;
@@ -151,16 +118,14 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
 
     if (widget.booking != null &&
         !list.any((c) => c.customerId == widget.booking!.customerId)) {
-      list.add(customers
-          .firstWhere((c) => c.customerId == widget.booking!.customerId));
+      list.add(
+        customers.firstWhere((c) => c.customerId == widget.booking!.customerId),
+      );
     }
 
     return list;
   }
 
-  // -----------------------------------------------
-  // Build Screen
-  // -----------------------------------------------
   @override
   Widget build(BuildContext context) {
     final classProvider = Provider.of<ClassProvider>(context);
@@ -168,11 +133,8 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     final bookingProvider = Provider.of<ClassBookingProvider>(context);
 
     final customers = _activeMembers(context);
-
-    // Class days (based on your provider)
     final classDays = classProvider.allClassDates.toList();
 
-    // Capacity map
     final Map<DateTime, int> capacityMap = {};
     for (var b in bookingProvider.allBookings) {
       final d = b.classScheduleTime;
@@ -181,168 +143,270 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 4,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.black),
         title: Text(
           widget.booking == null ? "New Class Booking" : "Edit Booking",
-          style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
         ),
       ),
-
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: FormBuilder(
           key: _formKey,
           initialValue: _initialValues,
-          child: ListView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _sectionTitle("Select Member"),
-              _memberDropdown(customers),
-
-              const SizedBox(height: 24),
-
-              _sectionTitle("Choose Date"),
-              _calendarCard(classDays, capacityMap),
-
-              const SizedBox(height: 24),
-
-              _sectionTitle("Filter by Trainer"),
-              _trainerFilter(trainerProvider),
-
-              const SizedBox(height: 24),
-
-              _sectionTitle("Available Classes"),
-              _availableClassesList(classProvider),
-
-              // ⭐ Hidden class_id field with visible validation error
-              FormBuilderField<String>(
-                name: "class_id",
-                validator: (v) => v == null ? "Please select a class" : null,
-                builder: (state) {
-                  return state.hasError
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            state.errorText ?? '',
-                            style: const TextStyle(color: Colors.red, fontSize: 12),
+              GymFormSection(
+                title: "Select Member",
+                children: [
+                  FormBuilderDropdown<String>(
+                    name: "customer_id",
+                    decoration: _fieldDecoration(
+                      "Active Members",
+                      GymIconName.members,
+                    ),
+                    validator: (v) => v == null ? "Required" : null,
+                    items: customers
+                        .map(
+                          (c) => DropdownMenuItem(
+                            value: c.customerId,
+                            child: Text("${c.firstName} ${c.lastName}"),
                           ),
                         )
-                      : const SizedBox.shrink();
-                },
+                        .toList(),
+                  ),
+                ],
               ),
-
-              const SizedBox(height: 24),
-
-              _sectionTitle("Booking Details"),
-              _detailsCard(),
-
-              const SizedBox(height: 30),
-
-              _submitButton(context),
               const SizedBox(height: 20),
+              GymFormSection(
+                title: "Choose Date",
+                children: [
+                  TableCalendar(
+                    focusedDay: _focusedDay,
+                    firstDay: DateTime.utc(2020),
+                    lastDay: DateTime.utc(2030),
+                    calendarFormat: CalendarFormat.month,
+                    availableCalendarFormats: const {
+                      CalendarFormat.month: "Month",
+                    },
+                    headerStyle: HeaderStyle(
+                      titleCentered: true,
+                      formatButtonVisible: false,
+                      titleTextStyle: AppTheme.displayStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.obsidian,
+                      ),
+                      leftChevronIcon: const Icon(
+                        Icons.chevron_left,
+                        color: AppColors.obsidian,
+                      ),
+                      rightChevronIcon: const Icon(
+                        Icons.chevron_right,
+                        color: AppColors.obsidian,
+                      ),
+                    ),
+                    calendarStyle: CalendarStyle(
+                      selectedDecoration: const BoxDecoration(
+                        color: AppColors.obsidian,
+                        shape: BoxShape.circle,
+                      ),
+                      selectedTextStyle: AppTheme.bodyStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                      todayDecoration: const BoxDecoration(
+                        color: AppColors.accentSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      todayTextStyle: AppTheme.bodyStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.accent,
+                      ),
+                      outsideTextStyle: AppTheme.bodyStyle(
+                        fontSize: 13,
+                        color: AppColors.slateLight,
+                      ),
+                    ),
+                    selectedDayPredicate: (day) =>
+                        isSameDay(day, _selectedDate),
+                    onDaySelected: (selected, focused) {
+                      setState(() {
+                        _selectedDate = DateTime(
+                          selected.year,
+                          selected.month,
+                          selected.day,
+                        );
+                        _focusedDay = focused;
+                        _selectedClassId = null;
+                      });
+
+                      Provider.of<ClassProvider>(context, listen: false)
+                          .filterClasses(date: _selectedDate);
+
+                      _formKey.currentState?.fields["class_id"]?.didChange(null);
+                    },
+                    calendarBuilders: CalendarBuilders(
+                      defaultBuilder: (context, day, _) {
+                        final d = DateTime(day.year, day.month, day.day);
+                        final hasClass = classDays.contains(d);
+                        final count = capacityMap[d] ?? 0;
+
+                        Color bg = Colors.transparent;
+                        Color txt = AppColors.obsidian;
+
+                        if (hasClass) {
+                          if (count >= MAX_CAPACITY) {
+                            bg = AppColors.dangerSoft;
+                            txt = AppColors.danger;
+                          } else if (count >= 6) {
+                            bg = AppColors.warningSoft;
+                            txt = AppColors.warning;
+                          } else {
+                            bg = AppColors.positiveSoft;
+                            txt = AppColors.positive;
+                          }
+                        }
+
+                        return Container(
+                          margin: const EdgeInsets.all(4),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: bg,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            "${day.day}",
+                            style: AppTheme.bodyStyle(
+                              fontSize: 13.5,
+                              color: txt,
+                              fontWeight: hasClass
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                              tabular: true,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  _legendRow(),
+                ],
+              ),
+              const SizedBox(height: 20),
+              GymFormSection(
+                title: "Available Classes",
+                children: [
+                  FormBuilderDropdown<String?>(
+                    name: "trainer_filter",
+                    decoration: _fieldDecoration(
+                      "Filter by Trainer (optional)",
+                      GymIconName.filter,
+                    ),
+                    items: [
+                      const DropdownMenuItem(value: null, child: Text("All")),
+                      ...trainerProvider.trainers.map(
+                        (t) => DropdownMenuItem(
+                          value: t.trainerId,
+                          child: Text("${t.firstName} ${t.lastName}"),
+                        ),
+                      ),
+                    ],
+                    onChanged: (val) {
+                      _selectedTrainerId = val;
+                      _selectedClassId = null;
+
+                      Provider.of<ClassProvider>(context, listen: false)
+                          .filterClasses(date: _selectedDate, trainerId: val);
+
+                      _formKey.currentState?.fields["class_id"]?.didChange(null);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  _availableClassesList(classProvider),
+                  FormBuilderField<String>(
+                    name: "class_id",
+                    validator: (v) =>
+                        v == null ? "Please select a class" : null,
+                    builder: (state) {
+                      return state.hasError
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                state.errorText ?? '',
+                                style: AppTheme.bodyStyle(
+                                  fontSize: 12,
+                                  color: AppColors.danger,
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              GymFormSection(
+                title: "Booking Details",
+                children: [
+                  FormBuilderDateTimePicker(
+                    name: "booking_date",
+                    decoration: _fieldDecoration(
+                      "Booking Created On",
+                      GymIconName.calendar,
+                    ),
+                    inputType: InputType.date,
+                  ),
+                  const SizedBox(height: 14),
+                  FormBuilderDropdown<String>(
+                    name: "status",
+                    decoration: _fieldDecoration("Status", GymIconName.layers),
+                    items: const [
+                      DropdownMenuItem(
+                        value: "Confirmed",
+                        child: Text("Confirmed"),
+                      ),
+                      DropdownMenuItem(
+                        value: "Cancelled",
+                        child: Text("Cancelled"),
+                      ),
+                      DropdownMenuItem(
+                        value: "Attended",
+                        child: Text("Attended"),
+                      ),
+                      DropdownMenuItem(
+                        value: "No Show",
+                        child: Text("No Show"),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  // -----------------------------------------------
-  // UI Components
-  // -----------------------------------------------
-
-  Widget _memberDropdown(List<Customer> customers) {
-    return _premiumCard(
-      FormBuilderDropdown<String>(
-        name: "customer_id",
-        decoration: _premiumField("Active Members", Icons.person),
-        validator: (v) => v == null ? "Required" : null,
-        items: customers
-            .map(
-              (c) => DropdownMenuItem(
-                value: c.customerId,
-                child: Text("${c.firstName} ${c.lastName}"),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => _save(context),
+              child: Text(
+                widget.booking == null ? "Confirm Booking" : "Save Changes",
               ),
-            )
-            .toList(),
-      ),
-    );
-  }
-
-  Widget _calendarCard(List<DateTime> classDays, Map<DateTime, int> capacityMap) {
-    return _premiumCard(
-      Column(
-        children: [
-          TableCalendar(
-            focusedDay: _focusedDay,
-            firstDay: DateTime.utc(2020),
-            lastDay: DateTime.utc(2030),
-            calendarFormat: CalendarFormat.month,
-            availableCalendarFormats: const {CalendarFormat.month: "Month"},
-            headerStyle: const HeaderStyle(
-              titleCentered: true,
-              formatButtonVisible: false,
-            ),
-
-            selectedDayPredicate: (day) => isSameDay(day, _selectedDate),
-            onDaySelected: (selected, focused) {
-              setState(() {
-                _selectedDate = DateTime(selected.year, selected.month, selected.day);
-                _focusedDay = focused;
-                _selectedClassId = null;
-              });
-
-              Provider.of<ClassProvider>(context, listen: false)
-                  .filterClasses(date: _selectedDate);
-
-              _formKey.currentState?.fields["class_id"]?.didChange(null);
-            },
-
-            calendarBuilders: CalendarBuilders(
-              defaultBuilder: (context, day, _) {
-                final d = DateTime(day.year, day.month, day.day);
-
-                final hasClass = classDays.contains(d);
-                final count = capacityMap[d] ?? 0;
-
-                Color bg = Colors.transparent;
-                Color txt = Colors.black;
-
-                if (hasClass) {
-                  if (count >= MAX_CAPACITY) {
-                    bg = Colors.red.withOpacity(.35);
-                    txt = Colors.red.shade900;
-                  } else if (count >= 6) {
-                    bg = Colors.orange.withOpacity(.35);
-                    txt = Colors.deepOrange.shade900;
-                  } else {
-                    bg = Colors.green.withOpacity(.35);
-                    txt = Colors.green.shade900;
-                  }
-                }
-
-                return Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-                  child: Text(
-                    "${day.day}",
-                    style: TextStyle(
-                      color: txt,
-                      fontWeight: hasClass ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  ),
-                );
-              },
             ),
           ),
-
-          const SizedBox(height: 10),
-          _legendRow(),
-        ],
+        ),
       ),
     );
   }
@@ -351,11 +415,11 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _legendDot(Colors.green.shade700, "Available"),
+        _legendDot(AppColors.positive, "Available"),
         const SizedBox(width: 16),
-        _legendDot(Colors.orange.shade800, "Few Spots"),
+        _legendDot(AppColors.warning, "Few Spots"),
         const SizedBox(width: 16),
-        _legendDot(Colors.red.shade700, "Full"),
+        _legendDot(AppColors.danger, "Full"),
       ],
     );
   }
@@ -364,163 +428,146 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     return Row(
       children: [
         Container(
-          width: 12,
-          height: 12,
+          width: 10,
+          height: 10,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+        const SizedBox(width: 6),
+        Text(
+          text,
+          style: AppTheme.bodyStyle(fontSize: 12, color: AppColors.slate),
+        ),
       ],
-    );
-  }
-
-  Widget _trainerFilter(TrainerProvider trainerProvider) {
-    return _premiumCard(
-      FormBuilderDropdown<String?>(
-        name: "trainer_filter",
-        decoration: _premiumField("Trainer (optional)", Icons.filter_alt),
-        items: [
-          const DropdownMenuItem(value: null, child: Text("All")),
-          ...trainerProvider.trainers.map(
-            (t) => DropdownMenuItem(
-              value: t.trainerId,
-              child: Text("${t.firstName} ${t.lastName}"),
-            ),
-          ),
-        ],
-        onChanged: (val) {
-          _selectedTrainerId = val;
-          _selectedClassId = null;
-
-          Provider.of<ClassProvider>(context, listen: false)
-              .filterClasses(date: _selectedDate, trainerId: val);
-
-          _formKey.currentState?.fields["class_id"]?.didChange(null);
-        },
-      ),
     );
   }
 
   Widget _availableClassesList(ClassProvider classProvider) {
     if (classProvider.isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 20),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.accent),
+        ),
+      );
     }
 
     if (classProvider.classes.isEmpty) {
-      return _premiumCard(
-        const Padding(
-          padding: EdgeInsets.all(10),
-          child: Center(
-            child: Text("No classes available", style: TextStyle(color: Colors.grey)),
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 14),
+        decoration: BoxDecoration(
+          color: AppColors.canvas,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: AppColors.borderSubtle),
+        ),
+        child: Center(
+          child: Text(
+            "No classes available on this date",
+            style: AppTheme.bodyStyle(fontSize: 13.5, color: AppColors.slate),
           ),
         ),
       );
     }
 
     return Column(
-      children: classProvider.classes.map((dc) {
-        final g = dc.gymClass;
-        final selected = _selectedClassId == g.classId;
+      children: [
+        for (int i = 0; i < classProvider.classes.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Builder(
+            builder: (_) {
+              final dc = classProvider.classes[i];
+              final g = dc.gymClass;
+              final selected = _selectedClassId == g.classId;
 
-        return GestureDetector(
-          onTap: () {
-            setState(() => _selectedClassId = g.classId);
-            _formKey.currentState?.fields["class_id"]?.didChange(g.classId);
-          },
-          child: _premiumCard(
-            Row(
-              children: [
-                Column(
+              return GymCard(
+                radius: AppRadius.md,
+                color: selected ? AppColors.accentSoft : AppColors.canvas,
+                borderColor:
+                    selected ? AppColors.accent : AppColors.borderSubtle,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                onTap: () {
+                  setState(() => _selectedClassId = g.classId);
+                  _formKey.currentState?.fields["class_id"]
+                      ?.didChange(g.classId);
+                },
+                child: Row(
                   children: [
-                    Text(
-                      DateFormat("h:mm").format(g.scheduleTime),
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: selected ? Colors.blueAccent : Colors.black,
+                    SizedBox(
+                      width: 52,
+                      child: Column(
+                        children: [
+                          Text(
+                            DateFormat("h:mm").format(g.scheduleTime),
+                            style: AppTheme.displayStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? AppColors.accent
+                                  : AppColors.obsidian,
+                              tabular: true,
+                            ),
+                          ),
+                          Text(
+                            DateFormat("a").format(g.scheduleTime),
+                            style: AppTheme.bodyStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: selected
+                                  ? AppColors.accent
+                                  : AppColors.slate,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      DateFormat("a").format(g.scheduleTime),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: selected ? Colors.blueAccent : Colors.grey[600],
+                    const SizedBox(width: 12),
+                    Container(
+                      width: 1,
+                      height: 36,
+                      color: selected
+                          ? AppColors.accent.withValues(alpha: 0.25)
+                          : AppColors.border,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            g.className,
+                            style: AppTheme.bodyStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.obsidian,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            "Trainer: ${dc.trainerFullName}",
+                            style: AppTheme.bodyStyle(
+                              fontSize: 12.5,
+                              color: AppColors.slate,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (selected)
+                      const Icon(
+                        Icons.check_circle,
+                        size: 20,
+                        color: AppColors.accent,
+                      ),
                   ],
                 ),
-
-                const SizedBox(width: 16),
-                Container(width: 1, height: 40, color: Colors.grey.shade300),
-                const SizedBox(width: 16),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(g.className, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(
-                        "Trainer: ${dc.trainerFullName}",
-                        style: TextStyle(fontSize: 13, color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
-                ),
-
-                if (selected)
-                  const Icon(Icons.check_circle, color: Colors.blueAccent),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _detailsCard() {
-    return _premiumCard(
-      Column(
-        children: [
-          FormBuilderDateTimePicker(
-            name: "booking_date",
-            decoration: _premiumField("Booking Created On", Icons.today),
-            inputType: InputType.date,
-          ),
-          const SizedBox(height: 16),
-          FormBuilderDropdown<String>(
-            name: "status",
-            decoration: _premiumField("Status", Icons.flag),
-            items: const [
-              DropdownMenuItem(value: "Confirmed", child: Text("Confirmed")),
-              DropdownMenuItem(value: "Cancelled", child: Text("Cancelled")),
-              DropdownMenuItem(value: "Attended", child: Text("Attended")),
-              DropdownMenuItem(value: "No Show", child: Text("No Show")),
-            ],
+              );
+            },
           ),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _submitButton(BuildContext context) {
-    return ElevatedButton(
-      onPressed: () => _save(context),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.blueAccent,
-        minimumSize: const Size.fromHeight(55),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      child: Text(
-        widget.booking == null ? "Confirm Booking" : "Save Changes",
-        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-      ),
-    );
-  }
-
-  // -----------------------------------------------
-  // SAVE LOGIC + FULL ERROR CHECKING
-  // -----------------------------------------------
   Future<void> _save(BuildContext context) async {
     _formKey.currentState?.fields["class_id"]?.validate();
 
@@ -542,7 +589,8 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     }
 
     final classProvider = Provider.of<ClassProvider>(context, listen: false);
-    final bookingProvider = Provider.of<ClassBookingProvider>(context, listen: false);
+    final bookingProvider =
+        Provider.of<ClassBookingProvider>(context, listen: false);
 
     final match =
         classProvider.classes.where((c) => c.gymClass.classId == classId);
@@ -602,7 +650,7 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
       _showSnack("Booking saved!", false);
       Navigator.pop(context);
     } catch (e) {
-      _showSnack("Error: $e", true);
+      if (mounted) _showSnack("Error: $e", true);
     }
   }
 
@@ -610,7 +658,7 @@ class _AddClassBookingScreenState extends State<AddClassBookingScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: isError ? Colors.red : Colors.green,
+        backgroundColor: isError ? AppColors.danger : AppColors.positive,
       ),
     );
   }

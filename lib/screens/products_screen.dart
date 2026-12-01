@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:gym/screens/product_categories_screen.dart';
-import 'package:provider/provider.dart';
-import 'package:gym/providers/product_provider.dart';
-import 'package:gym/providers/product_category_provider.dart';
-import 'package:gym/models/product.dart';
-import 'package:gym/screens/add_product_screen.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:gym/models/product.dart';
+import 'package:gym/providers/product_category_provider.dart';
+import 'package:gym/providers/product_provider.dart';
+import 'package:gym/screens/add_product_screen.dart';
+import 'package:gym/screens/product_categories_screen.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class ProductsScreen extends StatefulWidget {
   final String? initialCategoryId;
@@ -24,19 +26,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
   void initState() {
     super.initState();
     _selectedCategoryId = widget.initialCategoryId;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshData());
+  }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _refreshData();
-    });
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _refreshData() {
     Provider.of<ProductCategoryProvider>(context, listen: false)
         .fetchProductCategories();
-
     final productProvider =
         Provider.of<ProductProvider>(context, listen: false);
-
     if (_selectedCategoryId != null) {
       productProvider.filterProductsByCategory(_selectedCategoryId!);
     } else {
@@ -46,7 +49,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   void _onCategorySelected(String? categoryId) {
     setState(() => _selectedCategoryId = categoryId);
-
     final provider = Provider.of<ProductProvider>(context, listen: false);
     if (categoryId == null) {
       provider.fetchProducts();
@@ -55,165 +57,134 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
   }
 
-  Color _getStatusColor(String? status) {
-    switch (status?.toLowerCase()) {
+  GymStatusBadge _statusBadge(String? status) {
+    final label = status ?? 'Unknown';
+    switch (label.toLowerCase()) {
       case 'available':
-        return Colors.green;
+        return GymStatusBadge(
+          label: label,
+          foreground: AppColors.positive,
+          background: AppColors.positiveSoft,
+        );
       case 'out of stock':
-        return Colors.red;
-      case 'discontinued':
-        return Colors.grey;
+        return GymStatusBadge(
+          label: label,
+          foreground: AppColors.danger,
+          background: AppColors.dangerSoft,
+        );
       default:
-        return Colors.blueGrey;
+        return GymStatusBadge(
+          label: label,
+          foreground: AppColors.slate,
+          background: AppColors.surfaceMuted,
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final categoryProvider = Provider.of<ProductCategoryProvider>(context);
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-
-      // ⭐ PREMIUM APP BAR
       appBar: AppBar(
-        title: const Text(
-          "Inventory",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 3,
-        shadowColor: Colors.black26,
-        surfaceTintColor: Colors.transparent,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        title: const Text('Inventory'),
         actions: [
           IconButton(
             icon: const Icon(Icons.create_new_folder_outlined),
-            tooltip: "Add Category",
+            tooltip: 'Manage categories',
             onPressed: () async {
               await Navigator.push(
                 context,
                 MaterialPageRoute(
-                    builder: (_) => const ProductCategoriesScreen()),
+                  builder: (_) => const ProductCategoriesScreen(),
+                ),
               );
-              if (mounted) {
+              if (context.mounted) {
                 Provider.of<ProductCategoryProvider>(context, listen: false)
                     .fetchProductCategories();
               }
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
-
       body: Column(
         children: [
-          // ⭐ PREMIUM SEARCH BAR
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-            decoration: BoxDecoration(
-              color: theme.primaryColor.withOpacity(.08),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(22),
-                bottomRight: Radius.circular(22),
-              ),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withOpacity(.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3))
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: "Search products...",
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          Provider.of<ProductProvider>(context, listen: false)
-                              .searchProducts("", categoryId: _selectedCategoryId);
-                          setState(() {});
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              onChanged: (q) {
-                Provider.of<ProductProvider>(context, listen: false)
-                    .searchProducts(q, categoryId: _selectedCategoryId);
-              },
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          // ⭐ PREMIUM CATEGORY FILTER BAR
-          Container(
-            height: 60,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border:
-                  Border(bottom: BorderSide(color: Colors.grey.shade300)),
-            ),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
+            child: Column(
               children: [
-                _categoryChip("All", null),
-                ...categoryProvider.categories.map(
-                  (cat) => _categoryChip(
-                      cat.categoryName, cat.categoryId),
+                GymSearchBar(
+                  controller: _searchController,
+                  hintText: 'Search products...',
+                  onChanged: (q) {
+                    Provider.of<ProductProvider>(context, listen: false)
+                        .searchProducts(q, categoryId: _selectedCategoryId);
+                  },
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _categoryChip('All', null),
+                      ...categoryProvider.categories.map(
+                        (cat) => _categoryChip(cat.categoryName, cat.categoryId),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-
-          // ⭐ PRODUCT LIST
           Expanded(
             child: Consumer<ProductProvider>(
               builder: (_, provider, __) {
                 if (provider.isLoading) {
                   return const Center(child: CircularProgressIndicator());
                 }
-
                 if (provider.products.isEmpty) {
-                  return _emptyState();
+                  return GymEmptyState(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'No products found',
+                    message:
+                        'Add supplements, drinks, or gear to track stock and sell at the desk.',
+                    actionLabel: 'Add product',
+                    onAction: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AddProductScreen(
+                          initialCategoryId: _selectedCategoryId,
+                        ),
+                      ),
+                    ),
+                  );
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: provider.products.length,
-                  itemBuilder: (_, i) {
-                    final item = provider.products[i];
-                    final p = item.product;
-
-                    return _productCard(context, provider, item);
-                  },
+                return RefreshIndicator(
+                  color: AppColors.accent,
+                  onRefresh: () async => _refreshData(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                    itemCount: provider.products.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) =>
+                        _productCard(context, provider, provider.products[i]),
+                  ),
                 );
               },
             ),
-          )
+          ),
         ],
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: theme.primaryColor,
-        icon: const Icon(Icons.add),
-        label: const Text("New Product"),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('New product'),
         onPressed: () {
           Navigator.push(
             context,
@@ -227,215 +198,152 @@ class _ProductsScreenState extends State<ProductsScreen> {
     );
   }
 
-  // ⭐ FILTER CHIP BUILDER
   Widget _categoryChip(String label, String? id) {
     final isSelected = _selectedCategoryId == id;
-
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
         label: Text(label),
         selected: isSelected,
-        selectedColor: Theme.of(context).primaryColor.withOpacity(.15),
-        backgroundColor: Colors.grey[200],
-        labelStyle: TextStyle(
-          color:
-              isSelected ? Theme.of(context).primaryColor : Colors.black87,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+        showCheckmark: false,
+        selectedColor: AppColors.obsidian,
+        backgroundColor: AppColors.surface,
+        labelStyle: AppTheme.bodyStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: isSelected ? Colors.white : AppColors.obsidian,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: isSelected
-                ? Theme.of(context).primaryColor
-                : Colors.grey.shade400,
-          ),
+        side: BorderSide(
+          color: isSelected ? AppColors.obsidian : AppColors.border,
         ),
         onSelected: (_) => _onCategorySelected(id),
       ),
     );
   }
 
-  // ⭐ EMPTY STATE
-  Widget _emptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.inventory_2, size: 90, color: Colors.grey[300]),
-          const SizedBox(height: 12),
-          Text(
-            "No products found",
-            style: TextStyle(color: Colors.grey[600], fontSize: 16),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ⭐ PREMIUM PRODUCT CARD
   Widget _productCard(
     BuildContext context,
     ProductProvider provider,
     DetailedProduct detailed,
   ) {
     final p = detailed.product;
+    final currency = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(.06),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => AddProductScreen(product: p),
-            ),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              // Icon Box
-              Container(
-                width: 55,
-                height: 55,
-                decoration: BoxDecoration(
-                  color: Colors.blue.shade50,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Center(
-                  child: Text(
-                    p.productName[0].toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.blue.shade700,
-                    ),
+    return GymCard(
+      padding: const EdgeInsets.all(14),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => AddProductScreen(product: p)),
+        );
+      },
+      child: Row(
+        children: [
+          GymAvatar(name: p.productName, size: 46),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.productName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.bodyStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ),
-
-              const SizedBox(width: 16),
-
-              // Product details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      p.productName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    if (_selectedCategoryId == null)
-                      Text(
-                        detailed.categoryName ?? "Uncategorized",
-                        style: TextStyle(
-                            color: Colors.grey[600], fontSize: 12),
-                      ),
-
-                    const SizedBox(height: 4),
-
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: _getStatusColor(p.status).withOpacity(.12),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            p.status ?? "Unknown",
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10,
-                              color: _getStatusColor(p.status),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          "Stock: ${p.stockQuantity}",
-                          style: TextStyle(
-                              fontSize: 12, color: Colors.grey.shade700),
-                        ),
-                      ],
-                    )
-                  ],
-                ),
-              ),
-
-              // Price & delete
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
+                if (_selectedCategoryId == null) ...[
+                  const SizedBox(height: 2),
                   Text(
-                    NumberFormat.currency(locale: "en_PH", symbol: "₱")
-                        .format(p.unitPrice),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                    detailed.categoryName ?? 'Uncategorized',
+                    style: AppTheme.bodyStyle(
+                      fontSize: 12,
+                      color: AppColors.slate,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  InkWell(
-                    onTap: () => _confirmDelete(context, provider, p),
-                    child: Icon(Icons.delete_outline,
-                        size: 20, color: Colors.grey.shade400),
                   ),
                 ],
-              )
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    _statusBadge(p.status),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Stock: ${p.stockQuantity}',
+                      style: AppTheme.bodyStyle(
+                        fontSize: 12,
+                        color: AppColors.slate,
+                        tabular: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                currency.format(p.unitPrice),
+                style: AppTheme.displayStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  tabular: true,
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                onTap: () => _confirmDelete(context, provider, p),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: AppColors.danger,
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
 
-  // ⭐ DELETE CONFIRMATION
   void _confirmDelete(
-      BuildContext context, ProductProvider provider, Product product) {
+    BuildContext context,
+    ProductProvider provider,
+    Product product,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Delete Product?"),
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete product?'),
         content: Text(
-          'Are you sure you want to delete "${product.productName}"?\nThis cannot be undone.',
+          'Delete "${product.productName}"? This cannot be undone.',
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         actions: [
           TextButton(
-            child: const Text("Cancel"),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child:
-                const Text("Delete", style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
               provider.deleteProduct(product.productId);
-              Navigator.pop(context);
+              Navigator.pop(dialogCtx);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text("${product.productName} deleted.")),
+                SnackBar(content: Text('${product.productName} deleted.')),
               );
             },
+            child: const Text('Delete'),
           ),
         ],
       ),

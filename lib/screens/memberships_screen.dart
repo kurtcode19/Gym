@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:gym/models/membership.dart';
 import 'package:gym/providers/membership_provider.dart';
 import 'package:gym/screens/add_membership_screen.dart';
 import 'package:gym/screens/add_payment_screen.dart';
-import 'package:gym/models/membership.dart';
-import 'package:intl/intl.dart';
-import 'package:gym/utils/email_sender.dart';   // 👈 NEW
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/utils/email_sender.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class MembershipsScreen extends StatefulWidget {
   const MembershipsScreen({super.key});
@@ -17,520 +19,462 @@ class MembershipsScreen extends StatefulWidget {
 class _MembershipsScreenState extends State<MembershipsScreen> {
   bool _filtersExpanded = false;
 
-  // STATUS COLOR
-  Color _statusColor(String status) {
-    switch (status.toLowerCase()) {
-      case "active":
-        return Colors.green;
-      case "expired":
-        return Colors.red;
-      case "pending":
-        return Colors.orange;
-      case "cancelled":
-        return Colors.grey;
-      default:
-        return Colors.blueGrey;
-    }
-  }
-
-  // STATUS ICON
-  IconData _statusIcon(String status) {
-    switch (status.toLowerCase()) {
-      case "active":
-        return Icons.check_circle;
-      case "expired":
-        return Icons.timer_off;
-      case "pending":
-        return Icons.pending;
-      case "cancelled":
-        return Icons.cancel;
-      default:
-        return Icons.help;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<MembershipProvider>(context);
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-
-      appBar: AppBar(
-        elevation: 2,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.black26,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text(
-          "Memberships",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-            fontSize: 20,
-          ),
-        ),
-        centerTitle: true,
-      ),
-
+      appBar: AppBar(title: const Text('Memberships')),
       body: Column(
         children: [
-          // SEARCH + FILTER BAR
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).primaryColor.withOpacity(.08),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(22),
-                bottomRight: Radius.circular(22),
-              ),
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.black.withOpacity(.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3))
-              ],
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
             child: Column(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: "Search by name or plan...",
-                          prefixIcon: const Icon(Icons.search),
-                          filled: true,
-                          fillColor: Colors.white,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 0),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onChanged: provider.searchMemberships,
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    GestureDetector(
-                      onTap: () {
-                        setState(() => _filtersExpanded = !_filtersExpanded);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                                color: Colors.black.withOpacity(.08),
-                                blurRadius: 6)
-                          ],
-                        ),
-                        child: Icon(
-                          _filtersExpanded
-                              ? Icons.filter_list_off
-                              : Icons.filter_list,
-                          color: Colors.black87,
+                GymSearchBar(
+                  hintText: 'Search by member or plan...',
+                  onChanged: provider.searchMemberships,
+                  trailing: InkWell(
+                    onTap: () =>
+                        setState(() => _filtersExpanded = !_filtersExpanded),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    child: Container(
+                      height: 48,
+                      width: 48,
+                      decoration: BoxDecoration(
+                        color: _filtersExpanded
+                            ? AppColors.obsidian
+                            : AppColors.surface,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: _filtersExpanded
+                              ? AppColors.obsidian
+                              : AppColors.border,
                         ),
                       ),
+                      child: Icon(
+                        _filtersExpanded
+                            ? Icons.tune_rounded
+                            : Icons.filter_list_rounded,
+                        color: _filtersExpanded
+                            ? Colors.white
+                            : AppColors.obsidian,
+                        size: 20,
+                      ),
                     ),
-                  ],
+                  ),
                 ),
-
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOut,
-                  height: _filtersExpanded ? 60 : 0,
-                  margin: const EdgeInsets.only(top: 14),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child:
-                      _filtersExpanded ? _buildFilterOptions(provider) : null,
+                AnimatedCrossFade(
+                  firstChild: const SizedBox.shrink(),
+                  secondChild: Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: SizedBox(
+                      height: 38,
+                      child: _buildFilterOptions(provider),
+                    ),
+                  ),
+                  crossFadeState: _filtersExpanded
+                      ? CrossFadeState.showSecond
+                      : CrossFadeState.showFirst,
+                  duration: const Duration(milliseconds: 200),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(height: 8),
-
           Consumer<MembershipProvider>(
             builder: (_, prov, __) {
-              if (prov.memberships.isNotEmpty) {
-                final active = prov.memberships
-                    .where((m) =>
-                        m.membership.status.toLowerCase() == "active")
-                    .length;
+              if (prov.memberships.isEmpty) return const SizedBox.shrink();
+              final active = prov.memberships
+                  .where((m) => m.membership.status.toLowerCase() == 'active')
+                  .length;
 
-                return Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "${prov.memberships.length} Total Memberships",
-                        style: TextStyle(
-                          color: Colors.grey[700],
-                          fontWeight: FontWeight.w500,
-                        ),
+              return Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${prov.memberships.length} memberships',
+                      style: AppTheme.bodyStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.slate,
                       ),
-                      if (active > 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.green.withOpacity(.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            "$active Active",
-                            style: const TextStyle(
-                              color: Colors.green,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              }
-              return const SizedBox();
+                    ),
+                    if (active > 0)
+                      GymStatusBadge(
+                        label: '$active active',
+                        foreground: AppColors.positive,
+                        background: AppColors.positiveSoft,
+                      ),
+                  ],
+                ),
+              );
             },
           ),
-
           Expanded(
             child: provider.isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : provider.memberships.isEmpty
-                    ? _emptyState()
-                    : _membershipList(provider),
+                    ? GymEmptyState(
+                        icon: Icons.card_membership_outlined,
+                        title: 'No memberships found',
+                        message:
+                            'Assign a membership plan to a customer or adjust your active filter.',
+                        actionLabel: 'New membership',
+                        onAction: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const AddMembershipScreen(),
+                            ),
+                          );
+                        },
+                      )
+                    : RefreshIndicator(
+                        color: AppColors.accent,
+                        onRefresh: () => provider.fetchMemberships(),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 96),
+                          itemCount: provider.memberships.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            return _membershipCard(
+                                context, provider, provider.memberships[index]);
+                          },
+                        ),
+                      ),
           ),
         ],
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Theme.of(context).primaryColor,
-        label: const Text("New Membership"),
-        icon: const Icon(Icons.add),
+        label: const Text('New membership'),
+        icon: const Icon(Icons.add_rounded),
         onPressed: () {
           Navigator.push(
-              context,
-              MaterialPageRoute(
-                  builder: (_) => const AddMembershipScreen()));
+            context,
+            MaterialPageRoute(builder: (_) => const AddMembershipScreen()),
+          );
         },
       ),
     );
   }
 
-  //
-  // MEMBERSHIP LIST
-  //
-  Widget _membershipList(MembershipProvider provider) {
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: provider.memberships.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final detailed = provider.memberships[index];
-        return _membershipCard(context, provider, detailed);
-      },
-    );
-  }
-
-  //
-  // UPDATED CARD WITH EMAIL BUTTON
-  //
-  Widget _membershipCard(BuildContext ctx,
-      MembershipProvider provider, DetailedMembership d) {
+  Widget _membershipCard(
+    BuildContext ctx,
+    MembershipProvider provider,
+    DetailedMembership d,
+  ) {
     final m = d.membership;
-    final color = _statusColor(m.status);
-    final expired =
-        m.status.toLowerCase() == "expired" ||
-            m.status.toLowerCase() == "cancelled";
+    final expired = m.status.toLowerCase() == 'expired' ||
+        m.status.toLowerCase() == 'cancelled';
+    final fullName = '${d.customerFirstName} ${d.customerLastName}';
 
-    return Container(
-      padding: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(.07),
-              blurRadius: 10,
-              offset: const Offset(0, 4))
-        ],
-      ),
+    return GymCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          //
-          // MAIN LIST TILE
-          //
-          ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-
-            leading: Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: color.withOpacity(.15),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(_statusIcon(m.status), color: color, size: 26),
-            ),
-
-            title: Text(
-              "${d.customerFirstName} ${d.customerLastName}",
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.fitness_center,
-                          size: 14, color: Colors.grey[600]),
-                      const SizedBox(width: 4),
-                      Text(d.planName,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w500)),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: color.withOpacity(.1),
-                          borderRadius: BorderRadius.circular(6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GymAvatar(name: fullName, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTheme.bodyStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.obsidian,
+                            ),
+                          ),
                         ),
-                        child: Text(
-                          m.status,
-                          style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 10),
-                        ),
+                        const SizedBox(width: 8),
+                        GymStatusBadge.forStatus(m.status),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      d.planName,
+                      style: AppTheme.bodyStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.accent,
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: 6),
+                    _buildDurationProgress(m),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                icon:
+                    const Icon(Icons.more_vert_rounded, color: AppColors.slate),
+                padding: EdgeInsets.zero,
+                onSelected: (value) {
+                  if (value == 'renew') {
+                    Navigator.push(
+                      ctx,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            AddMembershipScreen(membership: m, isRenewal: true),
+                      ),
+                    );
+                  } else if (value == 'payment') {
+                    Navigator.push(
+                      ctx,
+                      MaterialPageRoute(
+                        builder: (_) => AddPaymentScreen(
+                            preSelectedMembershipId: m.membershipId),
+                      ),
+                    );
+                  } else if (value == 'edit') {
+                    Navigator.push(
+                      ctx,
+                      MaterialPageRoute(
+                        builder: (_) => AddMembershipScreen(membership: m),
+                      ),
+                    );
+                  } else if (value == 'delete') {
+                    _confirmDelete(ctx, provider, m);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (expired)
+                    const PopupMenuItem(
+                      value: 'renew',
+                      child: Row(
+                        children: [
+                          Icon(Icons.autorenew_rounded,
+                              color: AppColors.positive, size: 18),
+                          SizedBox(width: 10),
+                          Text('Renew'),
+                        ],
+                      ),
+                    ),
+                  if (!expired)
+                    const PopupMenuItem(
+                      value: 'payment',
+                      child: Row(
+                        children: [
+                          Icon(Icons.payments_outlined,
+                              color: AppColors.accent, size: 18),
+                          SizedBox(width: 10),
+                          Text('Record payment'),
+                        ],
+                      ),
+                    ),
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_outlined, size: 18),
+                        SizedBox(width: 10),
+                        Text('Edit'),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    "${DateFormat('MMM d, yyyy').format(m.startDate)} - "
-                    "${DateFormat('MMM d, yyyy').format(m.endDate)}",
-                    style:
-                        TextStyle(color: Colors.grey[600], fontSize: 12),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline_rounded,
+                            color: AppColors.danger, size: 18),
+                        SizedBox(width: 10),
+                        Text('Delete',
+                            style: TextStyle(color: AppColors.danger)),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-
-            //
-            // MENU BUTTON
-            //
-            trailing: PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, color: Colors.grey),
-              onSelected: (value) {
-                if (value == "renew") {
-                  Navigator.push(
-                    ctx,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          AddMembershipScreen(membership: m, isRenewal: true),
-                    ),
-                  );
-                } else if (value == "payment") {
-                  Navigator.push(
-                    ctx,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          AddPaymentScreen(preSelectedMembershipId: m.membershipId),
-                    ),
-                  );
-                } else if (value == "edit") {
-                  Navigator.push(
-                    ctx,
-                    MaterialPageRoute(
-                      builder: (_) => AddMembershipScreen(membership: m),
-                    ),
-                  );
-                } else if (value == "delete") {
-                  _confirmDelete(ctx, provider, m);
-                }
-              },
-              itemBuilder: (_) => [
-                if (expired)
-                  const PopupMenuItem(
-                    value: "renew",
-                    child: Row(
-                      children: [
-                        Icon(Icons.autorenew, color: Colors.green),
-                        SizedBox(width: 10),
-                        Text("Renew"),
-                      ],
-                    ),
-                  ),
-                if (!expired)
-                  const PopupMenuItem(
-                    value: "payment",
-                    child: Row(
-                      children: [
-                        Icon(Icons.payment, color: Colors.blue),
-                        SizedBox(width: 10),
-                        Text("Make Payment"),
-                      ],
-                    ),
-                  ),
-                const PopupMenuItem(
-                  value: "edit",
-                  child: Row(
-                    children: [
-                      Icon(Icons.edit, color: Colors.black87),
-                      SizedBox(width: 10),
-                      Text("Edit"),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: "delete",
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete, color: Colors.red),
-                      SizedBox(width: 10),
-                      Text("Delete"),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            ],
           ),
-
-          //
-          // ⭐ NEW: EXPIRE SOON EMAIL REMINDER BUTTON
-          //
-          if (m.isExpiringSoon)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.email, color: Colors.white),
-                  label: const Text(
-                    "Send Expiry Reminder",
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: () async {
-                    try {
-                      await sendExpiryEmail(
-                        email: d.customerEmail,
-                        memberName:
-                            "${d.customerFirstName} ${d.customerLastName}",
-                        expiryDate: m.endDate,
-                      );
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text("Email app opened!")),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                            content: Text("Failed to open email: $e"),
-                            backgroundColor: Colors.red),
-                      );
-                    }
-                  },
+          if (m.isExpiringSoon) ...[
+            const SizedBox(height: 12),
+            const Divider(),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.mail_outline_rounded,
+                  size: 18, color: AppColors.warning),
+              label: Text(
+                'Send expiry reminder',
+                style: AppTheme.bodyStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warning,
                 ),
               ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.warningSoft,
+                side: BorderSide(color: AppColors.warning.withValues(alpha: 0.3)),
+                minimumSize: const Size(double.infinity, 40),
+              ),
+              onPressed: () async {
+                try {
+                  await sendExpiryEmail(
+                    email: d.customerEmail,
+                    memberName: fullName,
+                    expiryDate: m.endDate,
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Email app opened.')),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not open email: $e'),
+                      backgroundColor: AppColors.danger,
+                    ),
+                  );
+                }
+              },
             ),
+          ],
         ],
       ),
     );
   }
 
-  // DELETE CONFIRMATION
-  void _confirmDelete(
-      BuildContext context, MembershipProvider provider, Membership m) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Delete Membership?"),
-        content:
-            const Text("Are you sure you want to delete this membership?"),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        actions: [
-          TextButton(
-            child: const Text("Cancel"),
-            onPressed: () => Navigator.pop(context),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child:
-                const Text("Delete", style: TextStyle(color: Colors.white)),
-            onPressed: () {
-              provider.deleteMembership(m.membershipId);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text("Membership deleted")),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildDurationProgress(Membership m) {
+    final now = DateTime.now();
+    final totalDays = m.endDate.difference(m.startDate).inDays;
+    final remainingDays = m.endDate.difference(now).inDays;
+    final progress = totalDays <= 0
+        ? 0.0
+        : (remainingDays / totalDays).clamp(0.0, 1.0);
 
-  // FILTER OPTIONS
-  Widget _buildFilterOptions(MembershipProvider provider) {
-    return ListView(
-      scrollDirection: Axis.horizontal,
+    final Color barColor;
+    final String remainingText;
+    if (remainingDays < 0) {
+      barColor = AppColors.danger;
+      remainingText = 'Ended ${DateFormat('MMM d').format(m.endDate)}';
+    } else if (m.isExpiringSoon) {
+      barColor = AppColors.warning;
+      remainingText = remainingDays == 0 ? 'Ends today' : '$remainingDays days left';
+    } else {
+      barColor = AppColors.accent;
+      remainingText = '$remainingDays days left';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _chip("All", provider),
-        _chip("Active", provider),
-        _chip("Pending", provider),
-        _chip("Expired", provider),
-        _chip("Cancelled", provider),
-        _chip("Expiring Soon", provider),
-        _chip("Expired This Month", provider),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              "${DateFormat('MMM d').format(m.startDate)} – ${DateFormat('MMM d, yyyy').format(m.endDate)}",
+              style: AppTheme.bodyStyle(
+                fontSize: 11.5,
+                color: AppColors.slate,
+                tabular: true,
+              ),
+            ),
+            Text(
+              remainingText,
+              style: AppTheme.bodyStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: barColor,
+                tabular: true,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        GymProgressBar(progress: progress, color: barColor, height: 4),
       ],
     );
   }
 
-  Widget _chip(String label, MembershipProvider provider) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label,
-            style: const TextStyle(fontWeight: FontWeight.w600)),
-        selected: provider.currentFilter == label,
-        selectedColor: Colors.blue.shade200,
-        onSelected: (_) => provider.applyFilter(label),
+  void _confirmDelete(
+    BuildContext context,
+    MembershipProvider provider,
+    Membership m,
+  ) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete membership?'),
+        content: const Text(
+            'This membership record will be permanently removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              provider.deleteMembership(m.membershipId);
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Membership deleted.')),
+              );
+            },
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _emptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.card_membership, size: 80, color: Colors.grey[300]),
-          const SizedBox(height: 16),
-          Text("No memberships found",
-              style: TextStyle(fontSize: 16, color: Colors.grey[600])),
-        ],
-      ),
+  Widget _buildFilterOptions(MembershipProvider provider) {
+    const filters = [
+      'All',
+      'Active',
+      'Pending',
+      'Expired',
+      'Cancelled',
+      'Expiring Soon',
+      'Expired This Month',
+    ];
+
+    return ListView.separated(
+      scrollDirection: Axis.horizontal,
+      itemCount: filters.length,
+      separatorBuilder: (_, __) => const SizedBox(width: 8),
+      itemBuilder: (_, i) {
+        final label = filters[i];
+        final isSelected = provider.currentFilter == label;
+        return ChoiceChip(
+          label: Text(label),
+          selected: isSelected,
+          showCheckmark: false,
+          selectedColor: AppColors.obsidian,
+          backgroundColor: AppColors.surface,
+          labelStyle: AppTheme.bodyStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? Colors.white : AppColors.obsidian,
+          ),
+          side: BorderSide(
+            color: isSelected ? AppColors.obsidian : AppColors.border,
+          ),
+          onSelected: (_) => provider.applyFilter(label),
+        );
+      },
     );
   }
 }

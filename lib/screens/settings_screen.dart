@@ -1,8 +1,11 @@
-// lib/screens/settings_screen.dart
 import 'package:flutter/material.dart';
-import 'package:gym/services/backup_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:gym/screens/about_screen.dart';
+import 'package:gym/services/backup_service.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_icons.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -21,12 +24,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _loadBackupInfo();
   }
 
-  void _loadBackupInfo() async {
+  Future<void> _loadBackupInfo() async {
     final prefs = await SharedPreferences.getInstance();
     final dateStr = prefs.getString('last_backup_date');
-    if (dateStr != null) {
+    if (dateStr != null && mounted) {
       setState(() {
-        _lastBackupDate = DateFormat('MMM d, yyyy h:mm a').format(DateTime.parse(dateStr));
+        _lastBackupDate =
+            DateFormat('MMM d, yyyy h:mm a').format(DateTime.parse(dateStr));
       });
     }
   }
@@ -34,60 +38,123 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
-      appBar: AppBar(
-        title: const Text("Settings & Backup"),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
-          _buildSectionHeader("Data Management"),
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
+          const GymSectionHeader(title: 'Data & backup'),
+          const SizedBox(height: 10),
+          GymCard(
             child: Column(
               children: [
                 ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Colors.blue,
-                    child: Icon(Icons.cloud_upload, color: Colors.white),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: const GymIcon(
+                    GymIconName.cloudUpload,
+                    color: AppColors.obsidian,
+                    size: 20,
                   ),
-                  title: const Text("Backup Data"),
-                  subtitle: Text(_lastBackupDate != null 
-                      ? "Last backup: $_lastBackupDate" 
-                      : "Never backed up"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  title: Text(
+                    'Back up database',
+                    style: AppTheme.bodyStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _lastBackupDate != null
+                        ? 'Last backup: $_lastBackupDate'
+                        : 'Never backed up',
+                    style: AppTheme.bodyStyle(
+                      fontSize: 12,
+                      color: AppColors.slate,
+                    ),
+                  ),
+                  trailing: const GymIcon(
+                    GymIconName.chevronRight,
+                    size: 18,
+                    color: AppColors.slateLight,
+                  ),
                   onTap: () async {
                     await _backupService.createBackup(context);
-                    _loadBackupInfo(); // Refresh date display
+                    _loadBackupInfo();
                   },
                 ),
-                const Divider(height: 1),
+                const Divider(),
                 ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Colors.orange,
-                    child: Icon(Icons.restore, color: Colors.white),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  leading: const GymIcon(
+                    GymIconName.restore,
+                    color: AppColors.obsidian,
+                    size: 20,
                   ),
-                  title: const Text("Restore Data"),
-                  subtitle: const Text("Import a .db file"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                  title: Text(
+                    'Restore database',
+                    style: AppTheme.bodyStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Import a saved .db backup file',
+                    style: AppTheme.bodyStyle(
+                      fontSize: 12,
+                      color: AppColors.slate,
+                    ),
+                  ),
+                  trailing: const GymIcon(
+                    GymIconName.chevronRight,
+                    size: 18,
+                    color: AppColors.slateLight,
+                  ),
                   onTap: () => _backupService.restoreBackup(context),
                 ),
               ],
             ),
           ),
-          
-          const SizedBox(height: 20),
-          // Add other settings here (e.g. Reset PIN)
+          const SizedBox(height: 24),
+          const GymSectionHeader(title: 'Application'),
+          const SizedBox(height: 10),
+          GymCard(
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              leading: const GymIcon(
+                GymIconName.info,
+                color: AppColors.obsidian,
+                size: 20,
+              ),
+              title: Text(
+                "About Jay's Fitness",
+                style: AppTheme.bodyStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                'App version and developer details',
+                style: AppTheme.bodyStyle(
+                  fontSize: 12,
+                  color: AppColors.slate,
+                ),
+              ),
+              trailing: const GymIcon(
+                GymIconName.chevronRight,
+                size: 18,
+                color: AppColors.slateLight,
+              ),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AboutScreen()),
+                );
+              },
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, bottom: 8),
-      child: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey[600])),
     );
   }
 }

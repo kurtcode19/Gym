@@ -5,6 +5,9 @@ import 'package:flutter_form_builder/flutter_form_builder.dart';
 import 'package:provider/provider.dart';
 import 'package:gym/models/membership_plan.dart';
 import 'package:gym/providers/membership_plan_provider.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_icons.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class AddMembershipPlanScreen extends StatefulWidget {
   final MembershipPlan? plan;
@@ -18,7 +21,36 @@ class AddMembershipPlanScreen extends StatefulWidget {
 
 class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
   final _formKey = GlobalKey<FormBuilderState>();
-  final _scrollController = ScrollController();
+
+  Future<void> _submit(bool isEditing) async {
+    if (!(_formKey.currentState?.saveAndValidate() ?? false)) return;
+
+    final data = _formKey.currentState!.value;
+    final plan = MembershipPlan(
+      planId: isEditing ? widget.plan!.planId : null,
+      planName: data['plan_name'],
+      monthlyFee: double.parse(data['monthly_fee']),
+      durationValue: int.parse(data['duration_value']),
+      durationUnit: data['duration_unit'],
+    );
+
+    try {
+      final provider =
+          Provider.of<MembershipPlanProvider>(context, listen: false);
+
+      if (isEditing) {
+        await provider.updateMembershipPlan(plan);
+        _success("${plan.planName} updated successfully!");
+      } else {
+        await provider.addMembershipPlan(plan);
+        _success("${plan.planName} added successfully!");
+      }
+
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      _error("Failed to save plan: $e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,195 +69,90 @@ class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
           };
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FA),
-
-      // ----------------------------------------------------------------------
-      // PREMIUM APP BAR
-      // ----------------------------------------------------------------------
       appBar: AppBar(
-        iconTheme: const IconThemeData(color: Colors.black),
-        backgroundColor: Colors.white,
-        elevation: 6,
-        shadowColor: Colors.black.withOpacity(0.08),
-        centerTitle: true,
         title: Text(
           isEditing ? "Edit Membership Plan" : "Add Membership Plan",
-          style: const TextStyle(
-            color: Colors.black87,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
-          ),
         ),
         actions: [
           if (isEditing)
             IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: const GymIcon(
+                GymIconName.trash,
+                size: 20,
+                color: AppColors.danger,
+              ),
+              tooltip: 'Delete Plan',
               onPressed: () => _showDeleteDialog(context),
-            )
+            ),
         ],
       ),
-
-      // ----------------------------------------------------------------------
-      // BODY
-      // ----------------------------------------------------------------------
-      body: Column(
-        children: [
-          // ------------------------------------------------------------------
-          // PREMIUM HEADER
-          // ------------------------------------------------------------------
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Color(0xFFEEF4FF),
-                  Color(0xFFE9F5FF),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(24),
-                bottomRight: Radius.circular(24),
-              ),
-            ),
-            child: Column(
+      body: FormBuilder(
+        key: _formKey,
+        initialValue: initialValues,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+          children: [
+            GymFormSection(
+              title: "Plan Information",
               children: [
-                Container(
-                  width: 82,
-                  height: 82,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(0.06),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4))
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.fitness_center,
-                    size: 40,
-                    color: Colors.blueAccent,
-                  ),
+                _textField(
+                  name: "plan_name",
+                  label: "Plan Name",
+                  icon: Icons.badge_outlined,
+                  isRequired: true,
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  isEditing
-                      ? "Update Membership Plan"
-                      : "Create New Membership Plan",
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black87,
-                  ),
+                _textField(
+                  name: "monthly_fee",
+                  label: "Monthly Fee (₱)",
+                  icon: Icons.attach_money_outlined,
+                  keyboardType: TextInputType.number,
+                  isRequired: true,
+                  hintText: "e.g. 3000.00",
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  isEditing
-                      ? "Modify existing plan details"
-                      : "Fill out details to create a new plan",
-                  style: TextStyle(
-                    color: Colors.grey.shade700,
-                    fontSize: 13,
-                  ),
-                )
               ],
             ),
-          ),
-
-          // ------------------------------------------------------------------
-          // FORM CARD
-          // ------------------------------------------------------------------
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                elevation: 3,
-                shadowColor: Colors.black.withOpacity(0.05),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20)),
-                child: FormBuilder(
-                  key: _formKey,
-                  initialValue: initialValues,
-                  child: Scrollbar(
-                    controller: _scrollController,
-                    child: ListView(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.all(22),
-                      children: [
-                        _sectionHeader("Plan Information"),
-                        const SizedBox(height: 16),
-
-                        _textField(
-                          name: "plan_name",
-                          label: "Plan Name",
-                          icon: Icons.badge_outlined,
-                          isRequired: true,
-                        ),
-                        const SizedBox(height: 16),
-
-                        _textField(
-                          name: "monthly_fee",
-                          label: "Monthly Fee (₱)",
-                          icon: Icons.attach_money_outlined,
-                          keyboardType: TextInputType.number,
-                          isRequired: true,
-                          hintText: "e.g. 3000.00",
-                        ),
-
-                        const SizedBox(height: 30),
-                        _sectionHeader("Duration"),
-                        const SizedBox(height: 16),
-
-                        _durationFields(),
-
-                        const SizedBox(height: 36),
-                        _submitButton(isEditing),
-                      ],
-                    ),
+            const SizedBox(height: 20),
+            GymFormSection(
+              title: "Duration",
+              children: [
+                _durationFields(),
+              ],
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.borderSubtle)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => _submit(isEditing),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  GymIcon(
+                    isEditing ? GymIconName.edit : GymIconName.plus,
+                    size: 18,
+                    color: Colors.white,
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(isEditing ? "Update Plan" : "Add Plan"),
+                ],
               ),
             ),
-          )
-        ],
+          ),
+        ),
       ),
     );
   }
 
-  // --------------------------------------------------------------------------
-  // SECTION HEADER
-  // --------------------------------------------------------------------------
-  Widget _sectionHeader(String title) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 18,
-          decoration: BoxDecoration(
-            color: Colors.blueAccent,
-            borderRadius: BorderRadius.circular(20),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: Colors.black87,
-          ),
-        )
-      ],
-    );
-  }
-
-  // --------------------------------------------------------------------------
-  // PREMIUM TEXT FIELD
-  // --------------------------------------------------------------------------
   Widget _textField({
     required String name,
     required String label,
@@ -251,28 +178,14 @@ class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
-        prefixIcon: Icon(icon, color: Colors.grey.shade600),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: Colors.blueAccent),
-        ),
+        prefixIcon: Icon(icon, size: 20),
       ),
     );
   }
 
-  // --------------------------------------------------------------------------
-  // DURATION FIELDS (Value + Unit)
-  // --------------------------------------------------------------------------
   Widget _durationFields() {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           flex: 1,
@@ -291,42 +204,38 @@ class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
               }
               return null;
             },
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: "Duration",
               hintText: "e.g. 12",
-              prefixIcon: Icon(Icons.timelapse, color: Colors.grey.shade600),
-              filled: true,
-              fillColor: Colors.white,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+              prefixIcon: Padding(
+                padding: EdgeInsets.all(13),
+                child: GymIcon(
+                  GymIconName.stopwatch,
+                  size: 18,
+                  color: AppColors.slate,
+                ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Colors.blueAccent),
-              ),
+              prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: 44),
             ),
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 14),
         Expanded(
           flex: 2,
           child: FormBuilderDropdown<DurationUnit>(
             name: "duration_unit",
             validator: (value) => value == null ? "Required" : null,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               labelText: "Unit",
-              prefixIcon: Icon(Icons.schedule, color: Colors.grey.shade600),
-              filled: true,
-              fillColor: Colors.white,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+              prefixIcon: Padding(
+                padding: EdgeInsets.all(13),
+                child: GymIcon(
+                  GymIconName.clock,
+                  size: 18,
+                  color: AppColors.slate,
+                ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: Colors.blueAccent),
-              ),
+              prefixIconConstraints: BoxConstraints(minWidth: 44, minHeight: 44),
             ),
             items: DurationUnit.values
                 .map(
@@ -337,89 +246,25 @@ class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
                 )
                 .toList(),
           ),
-        )
+        ),
       ],
     );
   }
 
-  // --------------------------------------------------------------------------
-  // SUBMIT BUTTON
-  // --------------------------------------------------------------------------
-  Widget _submitButton(bool isEditing) {
-    return SizedBox(
-      height: 52,
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: () async {
-          if (!(_formKey.currentState?.saveAndValidate() ?? false)) return;
-
-          final data = _formKey.currentState!.value;
-          final plan = MembershipPlan(
-            planId: isEditing ? widget.plan!.planId : null,
-            planName: data['plan_name'],
-            monthlyFee: double.parse(data['monthly_fee']),
-            durationValue: int.parse(data['duration_value']),
-            durationUnit: data['duration_unit'],
-          );
-
-          try {
-            final provider =
-                Provider.of<MembershipPlanProvider>(context, listen: false);
-
-            if (isEditing) {
-              await provider.updateMembershipPlan(plan);
-              _success("${plan.planName} updated successfully!");
-            } else {
-              await provider.addMembershipPlan(plan);
-              _success("${plan.planName} added successfully!");
-            }
-
-            Navigator.pop(context);
-          } catch (e) {
-            _error("Failed to save plan: $e");
-          }
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.blueAccent,
-          foregroundColor: Colors.white,
-          elevation: 2,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(isEditing ? Icons.save : Icons.add),
-            const SizedBox(width: 8),
-            Text(
-              isEditing ? "Update Plan" : "Add Plan",
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // --------------------------------------------------------------------------
-  // DELETE DIALOG
-  // --------------------------------------------------------------------------
   void _showDeleteDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Row(
-          children: const [
-            Icon(Icons.delete_outline, color: Colors.red),
+        title: const Row(
+          children: [
+            GymIcon(GymIconName.trash, size: 20, color: AppColors.danger),
             SizedBox(width: 10),
             Text("Delete Plan"),
           ],
         ),
         content: Text(
-            'Are you sure you want to delete "${widget.plan!.planName}"?'),
+          'Are you sure you want to delete "${widget.plan!.planName}"?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -435,26 +280,21 @@ class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
               _success("Plan deleted successfully!");
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppColors.danger,
               foregroundColor: Colors.white,
             ),
             child: const Text("Delete"),
-          )
+          ),
         ],
       ),
     );
   }
 
-  // --------------------------------------------------------------------------
-  // SNACKBAR HELPERS
-  // --------------------------------------------------------------------------
   void _success(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: Colors.green,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.positive,
       ),
     );
   }
@@ -463,9 +303,7 @@ class _AddMembershipPlanScreenState extends State<AddMembershipPlanScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg),
-        backgroundColor: Colors.red,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.danger,
       ),
     );
   }

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-
-import 'package:gym/providers/expense_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:gym/models/expense.dart';
+import 'package:gym/providers/expense_provider.dart';
 import 'package:gym/screens/add_expense_screen.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_icons.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class ExpensesScreen extends StatefulWidget {
   const ExpensesScreen({super.key});
@@ -15,35 +17,33 @@ class ExpensesScreen extends StatefulWidget {
 
 class _ExpensesScreenState extends State<ExpensesScreen> {
   bool _filtersExpanded = false;
-  String _quickFilter = "All";
+  String _quickFilter = 'All';
   DateTimeRange? _selectedRange;
 
-  // --------------------------------------------------------------------
-  // FILTER LOGIC
-  // --------------------------------------------------------------------
   void _applyQuickFilter(String label) {
     final now = DateTime.now();
     late DateTime start;
     late DateTime end;
 
-    if (label == "All") {
+    if (label == 'All') {
       setState(() {
-        _quickFilter = "All";
+        _quickFilter = 'All';
         _selectedRange = null;
       });
       return;
     }
 
-    if (label == "Today") {
+    if (label == 'Today') {
       start = DateTime(now.year, now.month, now.day);
       end = start.add(const Duration(hours: 23, minutes: 59));
-    } else if (label == "This Week") {
-      start =
-          DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    } else if (label == 'This Week') {
+      start = DateTime(now.year, now.month, now.day)
+          .subtract(Duration(days: now.weekday - 1));
       end = start.add(const Duration(days: 6, hours: 23, minutes: 59));
     } else {
       start = DateTime(now.year, now.month, 1);
-      end = DateTime(now.year, now.month + 1, 1).subtract(const Duration(seconds: 1));
+      end = DateTime(now.year, now.month + 1, 1)
+          .subtract(const Duration(seconds: 1));
     }
 
     setState(() {
@@ -54,7 +54,6 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
-
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year - 3),
@@ -66,7 +65,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     if (picked != null) {
       setState(() {
         _selectedRange = picked;
-        _quickFilter = "Custom";
+        _quickFilter = 'Custom';
       });
     }
   }
@@ -81,85 +80,39 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return true;
   }
 
-  IconData _getCategoryIcon(String category) {
+  GymIconName _getCategoryIcon(String category) {
     switch (category) {
       case 'Rent':
-        return Icons.store_mall_directory;
+        return GymIconName.receipt;
       case 'Utilities':
-        return Icons.electrical_services;
+        return GymIconName.settings;
       case 'Salaries':
-        return Icons.people_alt;
+        return GymIconName.users;
       case 'Maintenance':
-        return Icons.build;
+        return GymIconName.wrench;
       case 'Supplies':
-        return Icons.cleaning_services;
+        return GymIconName.box;
       case 'Marketing':
-        return Icons.campaign;
+        return GymIconName.reports;
       default:
-        return Icons.receipt_long;
+        return GymIconName.trendDown;
     }
   }
-
-Widget _inlineFilter({
-  required IconData icon,
-  required String label,
-  required String value,
-  required VoidCallback onTap,
-}) {
-  return InkWell(
-    onTap: onTap,
-    child: Container(
-      width: double.infinity, // 🔥 Prevents horizontal overflow
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(icon, size: 18),
-          const SizedBox(width: 10),
-
-          // Label
-          Text(
-            "$label:",
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(width: 6),
-
-          // 🔥 This prevents overflow & makes it wrap or fade safely
-          Expanded(
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis, // <-- NO MORE OVERFLOW
-              style: const TextStyle(fontSize: 14),
-            ),
-          ),
-
-          const SizedBox(width: 6),
-          const Icon(Icons.chevron_right, size: 16),
-        ],
-      ),
-    ),
-  );
-}
-
 
   Widget _chip(String label) {
     final active = _quickFilter == label;
     return ChoiceChip(
       selected: active,
-      label: Text(
-        label,
-        style: TextStyle(
-          color: active ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.w600,
-        ),
+      showCheckmark: false,
+      label: Text(label),
+      selectedColor: AppColors.obsidian,
+      backgroundColor: AppColors.surface,
+      labelStyle: AppTheme.bodyStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: active ? Colors.white : AppColors.obsidian,
       ),
-      selectedColor: Colors.redAccent,
+      side: BorderSide(color: active ? AppColors.obsidian : AppColors.border),
       onSelected: (_) => _applyQuickFilter(label),
     );
   }
@@ -167,305 +120,304 @@ Widget _inlineFilter({
   void _confirmDelete(BuildContext ctx, ExpenseProvider provider, Expense e) {
     showDialog(
       context: ctx,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text("Delete Expense?"),
-        content: Text("Remove ${e.category} • ₱${e.amount}?"),
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete expense?'),
+        content: Text(
+          'Remove ${e.category} (₱${e.amount.toStringAsFixed(2)})? This cannot be undone.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("Cancel")),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () {
               provider.deleteExpense(e.expenseId);
-              Navigator.pop(ctx);
+              Navigator.pop(dialogCtx);
             },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
+            child: const Text('Delete'),
           ),
         ],
       ),
     );
   }
 
-  // ====================================================================
-  // UI
-  // ====================================================================
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final currency = NumberFormat.currency(locale: 'en_PH', symbol: '₱');
 
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-
-      // ⭐ PREMIUM APP BAR
-      appBar: AppBar(
-        title: const Text(
-          "Expenses",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 2,
-        shadowColor: Colors.black26,
-        centerTitle: true,
-        surfaceTintColor: Colors.transparent,
-        iconTheme: const IconThemeData(color: Colors.black87),
-      ),
-
+      appBar: AppBar(title: const Text('Expenses')),
       body: Consumer<ExpenseProvider>(
         builder: (context, provider, _) {
           final filtered = provider.expenses.where(_matchesFilters).toList();
-          final totalAmount =
-              filtered.fold(0.0, (sum, e) => sum + e.amount);
+          final totalAmount = filtered.fold(0.0, (sum, e) => sum + e.amount);
 
           return Column(
             children: [
-              // ⭐ PREMIUM FILTER / SEARCH HEADER
-              // ⭐ PREMIUM COMPACT SEARCH + FILTER HEADER
-Container(
-  padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-  decoration: BoxDecoration(
-    color: theme.primaryColor.withOpacity(.08),
-    borderRadius: const BorderRadius.only(
-      bottomLeft: Radius.circular(22),
-      bottomRight: Radius.circular(22),
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withOpacity(.04),
-        blurRadius: 6,
-        offset: const Offset(0, 3),
-      )
-    ],
-  ),
-  child: Column(
-    children: [
-      // -------------------------------------------------------
-      // SEARCH BAR + FILTER TOGGLE INLINE
-      // -------------------------------------------------------
-      Row(
-        children: [
-          // SEARCH FIELD
-          Expanded(
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: "Search expenses...",
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(bottom: BorderSide(color: AppColors.border)),
                 ),
-              ),
-              onChanged: provider.searchExpenses,
-            ),
-          ),
-
-          const SizedBox(width: 10),
-
-          // FILTER TOGGLE BUTTON (NOW INLINE)
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () =>
-                setState(() => _filtersExpanded = !_filtersExpanded),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(.06),
-                    blurRadius: 6,
-                  )
-                ],
-              ),
-              child: Icon(
-                _filtersExpanded ? Icons.filter_list_off : Icons.filter_list,
-                color: theme.primaryColor,
-                size: 24,
-              ),
-            ),
-          ),
-        ],
-      ),
-
-      // -------------------------------------------------------
-      // COLLAPSIBLE FILTER PANEL — COMPACT + PREMIUM
-      // -------------------------------------------------------
-AnimatedCrossFade(
-  duration: const Duration(milliseconds: 220),
-  firstChild: const SizedBox.shrink(),
-  secondChild: Column(
-    children: [
-      Wrap(
-        spacing: 6,
-        children: [
-          _chip("All"),
-          _chip("Today"),
-          _chip("This Week"),
-          _chip("This Month"),
-        ],
-      ),
-      const SizedBox(height: 12),
-      _inlineFilter(
-        icon: Icons.date_range,
-        label: "Date Range",
-        value: _selectedRange == null
-            ? "Any"
-            : "${DateFormat('MMM d').format(_selectedRange!.start)} – ${DateFormat('MMM d').format(_selectedRange!.end)}",
-        onTap: _pickRange,
-      ),
-    ],
-  ),
-  crossFadeState: _filtersExpanded
-      ? CrossFadeState.showSecond
-      : CrossFadeState.showFirst,
-),
-
-    ],
-  ),
-),
-
-
-              const SizedBox(height: 12),
-
-              // ⭐ TOTAL CARD
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(.06),
-                          blurRadius: 6,
-                          offset: const Offset(0, 3))
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text("Total Expenses",
-                          style:
-                              TextStyle(fontSize: 13, color: Colors.grey[700])),
-                      const SizedBox(height: 6),
-                      Text(
-                        NumberFormat.currency(locale: "en_PH", symbol: "₱")
-                            .format(totalAmount),
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.redAccent,
+                child: Column(
+                  children: [
+                    GymSearchBar(
+                      hintText: 'Search expenses...',
+                      onChanged: provider.searchExpenses,
+                      trailing: InkWell(
+                        onTap: () => setState(
+                            () => _filtersExpanded = !_filtersExpanded),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        child: Container(
+                          height: 48,
+                          width: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _filtersExpanded
+                                ? AppColors.obsidian
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            border: Border.all(
+                              color: _filtersExpanded
+                                  ? AppColors.obsidian
+                                  : AppColors.border,
+                            ),
+                          ),
+                          child: GymIcon(
+                            GymIconName.filter,
+                            color: _filtersExpanded
+                                ? Colors.white
+                                : AppColors.obsidian,
+                            size: 18,
+                          ),
                         ),
-                      )
+                      ),
+                    ),
+                    AnimatedCrossFade(
+                      duration: const Duration(milliseconds: 200),
+                      firstChild: const SizedBox.shrink(),
+                      secondChild: Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                _chip('All'),
+                                _chip('Today'),
+                                _chip('This Week'),
+                                _chip('This Month'),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            GymCard(
+                              radius: AppRadius.md,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 11),
+                              onTap: _pickRange,
+                              child: Row(
+                                children: [
+                                  const GymIcon(GymIconName.calendar,
+                                      size: 18, color: AppColors.accent),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Date range',
+                                    style: AppTheme.bodyStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _selectedRange == null
+                                          ? 'Any'
+                                          : "${DateFormat('MMM d').format(_selectedRange!.start)} – ${DateFormat('MMM d').format(_selectedRange!.end)}",
+                                      textAlign: TextAlign.right,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.bodyStyle(
+                                        fontSize: 13,
+                                        color: AppColors.slate,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  const GymIcon(GymIconName.chevronRight,
+                                      size: 18, color: AppColors.slateLight),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      crossFadeState: _filtersExpanded
+                          ? CrossFadeState.showSecond
+                          : CrossFadeState.showFirst,
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                child: GymCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Total expenses',
+                            style: AppTheme.bodyStyle(
+                              fontSize: 13,
+                              color: AppColors.slate,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            currency.format(totalAmount),
+                            style: AppTheme.displayStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.danger,
+                              tabular: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                      GymStatusBadge(
+                        label: '${filtered.length} entries',
+                        foreground: AppColors.slate,
+                        background: AppColors.surfaceMuted,
+                      ),
                     ],
                   ),
                 ),
               ),
-
-              const SizedBox(height: 12),
-
-              // ⭐ EXPENSE LIST
               Expanded(
                 child: provider.isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : filtered.isEmpty
-                        ? const Center(
-                            child: Text("No matching expenses",
-                                style: TextStyle(
-                                    fontSize: 15, color: Colors.grey)),
+                        ? GymEmptyState(
+                            gymIcon: GymIconName.trendDown,
+                            title: 'No matching expenses',
+                            message:
+                                'Log rent, utilities, salaries, or maintenance costs to track net profit.',
+                            actionLabel: 'Record expense',
+                            onAction: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const AddExpenseScreen(),
+                              ),
+                            ),
                           )
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 18, vertical: 8),
-                            itemCount: filtered.length,
-                            itemBuilder: (_, i) {
-                              final e = filtered[i];
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(18),
-                                  boxShadow: [
-                                    BoxShadow(
-                                        color: Colors.black.withOpacity(.05),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3))
-                                  ],
-                                ),
-                                child: ListTile(
+                        : RefreshIndicator(
+                            color: AppColors.accent,
+                            onRefresh: () => provider.fetchExpenses(),
+                            child: ListView.separated(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
+                              itemBuilder: (_, i) {
+                                final e = filtered[i];
+                                return GymCard(
+                                  padding: const EdgeInsets.all(14),
                                   onTap: () => Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                        builder: (_) =>
-                                            AddExpenseScreen(expense: e)),
-                                  ),
-                                  leading: Container(
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.red.shade50,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(
-                                      _getCategoryIcon(e.category),
-                                      color: Colors.redAccent,
+                                      builder: (_) =>
+                                          AddExpenseScreen(expense: e),
                                     ),
                                   ),
-                                  title: Text(
-                                    e.category,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16),
-                                  ),
-                                  subtitle: Text(
-                                      DateFormat("MMM d, yyyy")
-                                          .format(e.expenseDate),
-                                      style: TextStyle(
-                                          fontSize: 13,
-                                          color: Colors.grey[600])),
-                                  trailing: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                  child: Row(
                                     children: [
-                                      Text(
-                                        NumberFormat.currency(
-                                                locale: "en_PH",
-                                                symbol: "₱")
-                                            .format(e.amount),
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.redAccent,
-                                          fontSize: 16,
+                                      GymIcon(
+                                        _getCategoryIcon(e.category),
+                                        color: AppColors.danger,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              e.category,
+                                              style: AppTheme.bodyStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              DateFormat('MMM d, yyyy')
+                                                  .format(e.expenseDate),
+                                              style: AppTheme.bodyStyle(
+                                                fontSize: 12,
+                                                color: AppColors.slate,
+                                                tabular: true,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      GestureDetector(
-                                        onTap: () =>
-                                            _confirmDelete(context, provider, e),
-                                        child: Icon(Icons.delete_outline,
-                                            size: 20,
-                                            color: Colors.grey[400]),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            currency.format(e.amount),
+                                            style: AppTheme.displayStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.danger,
+                                              tabular: true,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          InkWell(
+                                            onTap: () => _confirmDelete(
+                                                context, provider, e),
+                                            borderRadius: BorderRadius.circular(
+                                                AppRadius.sm),
+                                            child: const Padding(
+                                              padding: EdgeInsets.all(4),
+                                              child: GymIcon(
+                                                GymIconName.trash,
+                                                size: 17,
+                                                color: AppColors.slateLight,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
               ),
             ],
           );
         },
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.redAccent,
-        icon: const Icon(Icons.add),
-        label: const Text("Record Expense"),
+        icon: const GymIcon(GymIconName.plus, size: 18, color: Colors.white),
+        label: const Text('Record expense'),
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const AddExpenseScreen()),

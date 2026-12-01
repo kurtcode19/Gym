@@ -1,13 +1,11 @@
-// lib/screens/classes_screen.dart
-// FINAL OPTIMIZED VERSION – FAST, CLEAN & BUG-FREE
-
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:gym/providers/class_provider.dart';
-import 'package:gym/models/class.dart';
 import 'package:gym/screens/add_class_screen.dart';
-import 'package:intl/intl.dart';
+import 'package:gym/theme/app_theme.dart';
 import 'package:gym/utils/app_refresher.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class ClassesScreen extends StatefulWidget {
   const ClassesScreen({super.key});
@@ -17,33 +15,26 @@ class ClassesScreen extends StatefulWidget {
 }
 
 class _ClassesScreenState extends State<ClassesScreen> {
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-
-      appBar: AppBar(
-        title: const Text(
-          "Class Management",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black87,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 1,
-        shadowColor: Colors.black12,
-        centerTitle: true,
-        iconTheme: const IconThemeData(color: Colors.black87),
-      ),
-
+      appBar: AppBar(title: const Text('Classes')),
       body: Column(
         children: [
-          _buildSearchBar(theme),
-
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
+            child: GymSearchBar(
+              hintText: 'Search classes...',
+              onChanged: (q) {
+                Provider.of<ClassProvider>(context, listen: false)
+                    .searchGymClasses(q.trim());
+              },
+            ),
+          ),
           Expanded(
             child: Consumer<ClassProvider>(
               builder: (context, provider, _) {
@@ -52,12 +43,20 @@ class _ClassesScreenState extends State<ClassesScreen> {
                 }
 
                 final classes = provider.classes;
+                if (classes.isEmpty) {
+                  return GymEmptyState(
+                    icon: Icons.calendar_month_outlined,
+                    title: 'No classes scheduled',
+                    message:
+                        'Schedule a recurring or one-off group class to see it here.',
+                    actionLabel: 'Schedule class',
+                    onAction: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const AddClassScreen()),
+                    ),
+                  );
+                }
 
-                if (classes.isEmpty) return _emptyState();
-
-                // ------------------------------------------------------------
-                // ⭐ MUCH FASTER GROUPING (O(n) NOT O(n²))
-                // ------------------------------------------------------------
                 final grouped = <String, List<DetailedGymClass>>{};
                 for (final c in classes) {
                   grouped.putIfAbsent(c.gymClass.className, () => []);
@@ -66,44 +65,46 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
                 final sortedKeys = grouped.keys.toList()..sort();
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: sortedKeys.length,
-                  itemBuilder: (context, index) {
-                    final className = sortedKeys[index];
-                    final sessions = grouped[className]!..sort(
-                      (a, b) => a.gymClass.scheduleTime.compareTo(b.gymClass.scheduleTime),
-                    );
+                return RefreshIndicator(
+                  color: AppColors.accent,
+                  onRefresh: () => provider.fetchGymClasses(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                    itemCount: sortedKeys.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final className = sortedKeys[index];
+                      final sessions = grouped[className]!
+                        ..sort((a, b) => a.gymClass.scheduleTime
+                            .compareTo(b.gymClass.scheduleTime));
 
-                    // NEXT SESSION (SAFE & FAST)
-                    DetailedGymClass? nextSession;
-                    for (final s in sessions) {
-                      if (s.gymClass.scheduleTime.isAfter(DateTime.now())) {
-                        nextSession = s;
-                        break;
+                      DetailedGymClass? nextSession;
+                      for (final s in sessions) {
+                        if (s.gymClass.scheduleTime.isAfter(DateTime.now())) {
+                          nextSession = s;
+                          break;
+                        }
                       }
-                    }
-                    nextSession ??= sessions.last;
+                      nextSession ??= sessions.last;
 
-                    return _classGroupCard(
-                      context: context,
-                      className: className,
-                      sessions: sessions,
-                      nextSession: nextSession!,
-                      provider: provider,
-                    );
-                  },
+                      return _classGroupCard(
+                        context: context,
+                        className: className,
+                        sessions: sessions,
+                        nextSession: nextSession,
+                        provider: provider,
+                      );
+                    },
+                  ),
                 );
               },
             ),
           ),
         ],
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: theme.primaryColor,
-        label: const Text("Schedule Class"),
-        icon: const Icon(Icons.add),
+        label: const Text('Schedule class'),
+        icon: const Icon(Icons.add_rounded),
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const AddClassScreen()),
@@ -112,60 +113,6 @@ class _ClassesScreenState extends State<ClassesScreen> {
     );
   }
 
-  // ----------------------------------------------------------
-  // SEARCH BAR — LIGHTWEIGHT + OPTIMIZED
-  // ----------------------------------------------------------
-  Widget _buildSearchBar(ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      decoration: BoxDecoration(
-        color: theme.primaryColor.withOpacity(.06),
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(18),
-          bottomRight: Radius.circular(18),
-        ),
-      ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: "Search classes...",
-          prefixIcon: const Icon(Icons.search),
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
-          ),
-        ),
-        onChanged: (q) {
-          Provider.of<ClassProvider>(context, listen: false).searchGymClasses(q.trim());
-        },
-      ),
-    );
-  }
-
-  // ----------------------------------------------------------
-  // EMPTY DISPLAY
-  // ----------------------------------------------------------
-  Widget _emptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.calendar_month, size: 80, color: Colors.grey[300]),
-          const SizedBox(height: 12),
-          Text(
-            "No classes scheduled",
-            style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ----------------------------------------------------------
-  // MAIN CARD GROUP
-  // ----------------------------------------------------------
   Widget _classGroupCard({
     required BuildContext context,
     required String className,
@@ -173,110 +120,106 @@ class _ClassesScreenState extends State<ClassesScreen> {
     required DetailedGymClass nextSession,
     required ClassProvider provider,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(.04),
-            blurRadius: 6,
-            offset: const Offset(0, 3),
-          )
-        ],
-      ),
-      child: ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        iconColor: Colors.black87,
-        collapsedIconColor: Colors.black54,
-
-        leading: CircleAvatar(
-          radius: 22,
-          backgroundColor: Colors.blue.shade50,
-          child: Text(
-            className[0].toUpperCase(),
-            style: TextStyle(
-              color: Colors.blue.shade700,
-              fontWeight: FontWeight.bold,
+    return GymCard(
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          iconColor: AppColors.obsidian,
+          collapsedIconColor: AppColors.slate,
+          leading: GymAvatar(name: className, size: 44),
+          title: Text(
+            className,
+            style: AppTheme.bodyStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ),
-
-        title: Text(
-          className,
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-        ),
-
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 3),
-            Text(
-              "${sessions.length} Sessions Scheduled",
-              style: TextStyle(color: Colors.grey[600], fontSize: 12),
-            ),
-            Text(
-              "Next: ${DateFormat('MMM d, h:mm a').format(nextSession.gymClass.scheduleTime)}",
-              style: const TextStyle(
-                color: Colors.green,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 2),
+              Text(
+                '${sessions.length} ${sessions.length == 1 ? 'session' : 'sessions'}',
+                style: AppTheme.bodyStyle(
+                  fontSize: 12,
+                  color: AppColors.slate,
+                ),
               ),
-            ),
+              const SizedBox(height: 2),
+              Text(
+                'Next: ${DateFormat('MMM d, h:mm a').format(nextSession.gymClass.scheduleTime)}',
+                style: AppTheme.bodyStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.accent,
+                  tabular: true,
+                ),
+              ),
+            ],
+          ),
+          trailing: IconButton(
+            icon: const Icon(Icons.delete_sweep_outlined,
+                color: AppColors.danger, size: 20),
+            tooltip: 'Delete all sessions',
+            onPressed: () =>
+                _confirmBatchDelete(context, provider, className, sessions),
+          ),
+          children: [
+            const Divider(),
+            _sessionList(context, provider, sessions),
           ],
         ),
-
-        trailing: IconButton(
-          icon: const Icon(Icons.delete_sweep, color: Colors.red),
-          tooltip: "Delete all sessions",
-          onPressed: () => _confirmBatchDelete(context, provider, className, sessions),
-        ),
-
-        children: [
-          _sessionList(context, provider, sessions),
-        ],
       ),
     );
   }
 
-  // ----------------------------------------------------------
-  // OPTIMIZED LIST OF SESSIONS
-  // ----------------------------------------------------------
   Widget _sessionList(
-      BuildContext context, ClassProvider provider, List<DetailedGymClass> sessions) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    BuildContext context,
+    ClassProvider provider,
+    List<DetailedGymClass> sessions,
+  ) {
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 280),
       child: ListView.separated(
         physics: const ClampingScrollPhysics(),
         shrinkWrap: true,
         itemCount: sessions.length,
-        separatorBuilder: (_, __) => Divider(height: 1, color: Colors.grey.shade200),
+        separatorBuilder: (_, __) => const Divider(),
         itemBuilder: (_, i) {
           final s = sessions[i];
           final isPast = s.gymClass.scheduleTime.isBefore(DateTime.now());
 
           return ListTile(
             visualDensity: VisualDensity.compact,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             leading: Icon(
-              Icons.event,
-              size: 20,
-              color: isPast ? Colors.grey : Colors.blue,
+              Icons.event_outlined,
+              size: 18,
+              color: isPast ? AppColors.slateLight : AppColors.accent,
             ),
             title: Text(
-              DateFormat('EEE, MMM d • h:mm a').format(s.gymClass.scheduleTime),
-              style: TextStyle(
-                color: isPast ? Colors.grey : Colors.black,
+              DateFormat('EEE, MMM d  h:mm a').format(s.gymClass.scheduleTime),
+              style: AppTheme.bodyStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isPast ? AppColors.slateLight : AppColors.obsidian,
+                tabular: true,
+              ).copyWith(
                 decoration: isPast ? TextDecoration.lineThrough : null,
               ),
             ),
-            subtitle: Text(s.trainerFullName, style: const TextStyle(fontSize: 13)),
-            trailing: Wrap(
-              spacing: 4,
+            subtitle: Text(
+              s.trainerFullName,
+              style: AppTheme.bodyStyle(fontSize: 12, color: AppColors.slate),
+            ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.edit, size: 18, color: Colors.grey),
+                  icon: const Icon(Icons.edit_outlined,
+                      size: 18, color: AppColors.slate),
                   onPressed: () {
                     Navigator.push(
                       context,
@@ -287,7 +230,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                   },
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 18, color: Colors.red),
+                  icon: const Icon(Icons.close_rounded,
+                      size: 18, color: AppColors.danger),
                   onPressed: () => _confirmDeleteSingle(context, provider, s),
                 ),
               ],
@@ -298,64 +242,72 @@ class _ClassesScreenState extends State<ClassesScreen> {
     );
   }
 
-  // ----------------------------------------------------------
-  // DELETE ALL SESSIONS
-  // ----------------------------------------------------------
   void _confirmBatchDelete(
-      BuildContext context,
-      ClassProvider provider,
-      String className,
-      List<DetailedGymClass> sessions) {
+    BuildContext context,
+    ClassProvider provider,
+    String className,
+    List<DetailedGymClass> sessions,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Delete All Sessions?"),
-        content: Text("Delete ALL ${sessions.length} sessions for \"$className\"?"),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete all sessions?'),
+        content: Text(
+          'Delete all ${sessions.length} scheduled sessions for "$className"?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogCtx);
               await provider.deleteBatchGymClasses(
-                  sessions.map((s) => s.gymClass.classId).toList());
-              if (mounted) await AppRefresher.refreshAll(context);
+                sessions.map((s) => s.gymClass.classId).toList(),
+              );
+              if (context.mounted) await AppRefresher.refreshAll(context);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text("Delete All"),
+            child: const Text('Delete all'),
           ),
         ],
       ),
     );
   }
 
-  // ----------------------------------------------------------
-  // DELETE SINGLE SESSION
-  // ----------------------------------------------------------
   void _confirmDeleteSingle(
-      BuildContext context,
-      ClassProvider provider,
-      DetailedGymClass session) {
-    final date = DateFormat('MMM d – h:mm a').format(session.gymClass.scheduleTime);
+    BuildContext context,
+    ClassProvider provider,
+    DetailedGymClass session,
+  ) {
+    final date =
+        DateFormat('MMM d, h:mm a').format(session.gymClass.scheduleTime);
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Delete Session?"),
-        content: Text("Delete this session on $date?"),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete session?'),
+        content: Text('Remove the session scheduled for $date?'),
         actions: [
           TextButton(
-            child: const Text("No"),
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
           ),
-          TextButton(
-            child: const Text("Yes, Delete", style: TextStyle(color: Colors.red)),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialogCtx);
               await provider.deleteGymClass(session.gymClass.classId);
-              if (mounted) await AppRefresher.refreshAll(context);
+              if (context.mounted) await AppRefresher.refreshAll(context);
             },
+            child: const Text('Delete'),
           ),
         ],
       ),

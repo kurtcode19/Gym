@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-
+import 'package:provider/provider.dart';
+import 'package:gym/models/pt_session.dart';
 import 'package:gym/providers/pt_provider.dart';
 import 'package:gym/screens/add_pt_session_screen.dart';
-import 'package:gym/models/pt_session.dart';
+import 'package:gym/theme/app_theme.dart';
+import 'package:gym/widgets/gym_ui.dart';
 
 class PTSessionsScreen extends StatefulWidget {
   const PTSessionsScreen({super.key});
@@ -14,73 +15,25 @@ class PTSessionsScreen extends StatefulWidget {
 }
 
 class _PTSessionsScreenState extends State<PTSessionsScreen> {
-  String query = "";
-
-  // STATUS COLORS
-  Color _statusColor(PTSession session) {
-    final isPaid = session.isPaid == 1 || session.isPaid == true;
-
-    if (session.packageId != null) return Colors.blue;
-    if (isPaid) return Colors.green;
-    return Colors.orange;
-  }
+  String query = '';
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Scaffold(
-      backgroundColor: Colors.grey[100],
-
-      // =====================================================
-      // DARK BACK BUTTON ADDED HERE
-      // =====================================================
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 3,
-        centerTitle: true,
-        shadowColor: Colors.black26,
-
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87),
-          onPressed: () => Navigator.pop(context),
-        ),
-
-        title: const Text(
-          "Personal Training Sessions",
-          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
-        ),
-      ),
-
+      appBar: AppBar(title: const Text('PT sessions')),
       body: Column(
         children: [
-          // SEARCH BAR
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-            decoration: BoxDecoration(
-              color: theme.primaryColor.withOpacity(.08),
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(22),
-                bottomRight: Radius.circular(22),
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: "Search by client or trainer...",
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+            child: GymSearchBar(
+              hintText: 'Search by client or trainer...',
               onChanged: (value) => setState(() => query = value.toLowerCase()),
             ),
           ),
-
-          const SizedBox(height: 8),
-
           Expanded(
             child: Consumer<PTProvider>(
               builder: (context, provider, _) {
@@ -89,69 +42,73 @@ class _PTSessionsScreenState extends State<PTSessionsScreen> {
                 }
 
                 final filtered = provider.sessions.where((s) {
-                  final customer = s.customerName.toLowerCase();
-                  final trainer = s.trainerName.toLowerCase();
-
                   if (query.isEmpty) return true;
-                  return customer.contains(query) || trainer.contains(query);
+                  return s.customerName.toLowerCase().contains(query) ||
+                      s.trainerName.toLowerCase().contains(query);
                 }).toList();
 
-                if (filtered.isEmpty) return _emptyState();
+                if (filtered.isEmpty) {
+                  return GymEmptyState(
+                    icon: Icons.fitness_center_outlined,
+                    title: 'No PT sessions',
+                    message:
+                        'Book a 1-on-1 personal training session to track attendance and billing.',
+                    actionLabel: 'Book session',
+                    onAction: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AddPTSessionScreen(),
+                      ),
+                    ),
+                  );
+                }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final item = filtered[index];
-                    final session = item.session;
-                    final color = _statusColor(session);
-
-                    return _sessionCard(context, provider, item, session, color);
-                  },
+                return RefreshIndicator(
+                  color: AppColors.accent,
+                  onRefresh: () => provider.fetchSessions(),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final item = filtered[index];
+                      return _sessionCard(
+                          context, provider, item, item.session);
+                    },
+                  ),
                 );
               },
             ),
           ),
         ],
       ),
-
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: theme.primaryColor,
         onPressed: () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const AddPTSessionScreen()),
         ),
-        label: const Text("Book Session"),
-        icon: const Icon(Icons.add),
+        label: const Text('Book session'),
+        icon: const Icon(Icons.add_rounded),
       ),
     );
   }
 
-  // EMPTY STATE
-  Widget _emptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.fitness_center, size: 80, color: Colors.grey[300]),
-          const SizedBox(height: 16),
-          Text("No sessions found", style: TextStyle(color: Colors.grey[600])),
-        ],
-      ),
-    );
-  }
-
-  // SESSION CARD UI
   Widget _sessionCard(
     BuildContext context,
     PTProvider provider,
     DetailedPTSession item,
     PTSession session,
-    Color color,
   ) {
-    final isPaid = session.isPaid == 1 || session.isPaid == true;
+    final isPackage = session.packageId != null;
+    final badge = isPackage
+        ? const GymStatusBadge(
+            label: 'Package',
+            foreground: AppColors.accent,
+            background: AppColors.accentSoft,
+          )
+        : GymStatusBadge.forStatus(session.isPaid ? 'Paid' : 'Unpaid');
 
-    return InkWell(
+    return GestureDetector(
       onLongPress: () {
         Navigator.push(
           context,
@@ -164,97 +121,67 @@ class _PTSessionsScreenState extends State<PTSessionsScreen> {
           ),
         );
       },
-
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(.06),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            )
-          ],
-        ),
-
+      child: GymCard(
+        padding: const EdgeInsets.all(14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ICON BADGE
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: color.withOpacity(.15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.fitness_center, color: color, size: 24),
-            ),
-
-            const SizedBox(width: 14),
-
-            // DETAILS SECTION
+            GymAvatar(name: item.customerName, size: 44),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.customerName,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16)),
-
-                  const SizedBox(height: 6),
-
-                  Text("Trainer: ${item.trainerName}",
-                      style: TextStyle(color: Colors.grey[800])),
-
-                  const SizedBox(height: 6),
-
-                  Row(
-                    children: [
-                      Icon(Icons.access_time, size: 14, color: Colors.grey[600]),
-                      const SizedBox(width: 4),
-                      Text(
-                        DateFormat('MMM d, h:mm a').format(session.startTime),
-                        style: TextStyle(color: Colors.grey[700], fontSize: 13),
-                      ),
-                    ],
+                  Text(
+                    item.customerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.bodyStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-
+                  const SizedBox(height: 3),
+                  Text(
+                    'Trainer: ${item.trainerName}',
+                    style: AppTheme.bodyStyle(
+                      fontSize: 13,
+                      color: AppColors.slate,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    DateFormat('MMM d, h:mm a').format(session.startTime),
+                    style: AppTheme.bodyStyle(
+                      fontSize: 12,
+                      color: AppColors.slateLight,
+                      tabular: true,
+                    ),
+                  ),
                   const SizedBox(height: 8),
-
-                  Row(
-                    children: [
-                      if (session.packageId != null)
-                        _badge("Package", Colors.blue)
-                      else if (isPaid)
-                        _badge("Paid", Colors.green)
-                      else
-                        _badge("Unpaid", Colors.orange),
-                    ],
-                  ),
+                  badge,
                 ],
               ),
             ),
-
-            // MENU + AMOUNT
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (session.packageId == null)
+                if (!isPackage)
                   Text(
                     NumberFormat.currency(locale: 'en_PH', symbol: '₱')
                         .format(session.cost),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 15),
+                    style: AppTheme.displayStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      tabular: true,
+                    ),
                   ),
-
-                const SizedBox(height: 8),
-
                 PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert_rounded,
+                      size: 20, color: AppColors.slate),
+                  padding: EdgeInsets.zero,
                   onSelected: (value) {
-                    if (value == "edit") {
+                    if (value == 'edit') {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -265,28 +192,30 @@ class _PTSessionsScreenState extends State<PTSessionsScreen> {
                           ),
                         ),
                       );
-                    } else if (value == "delete") {
+                    } else if (value == 'delete') {
                       _confirmDelete(context, provider, session);
                     }
                   },
-                  itemBuilder: (context) => const [
+                  itemBuilder: (_) => const [
                     PopupMenuItem(
-                      value: "edit",
+                      value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit, size: 20),
-                          SizedBox(width: 8),
-                          Text("Edit Session"),
+                          Icon(Icons.edit_outlined, size: 18),
+                          SizedBox(width: 10),
+                          Text('Edit session'),
                         ],
                       ),
                     ),
                     PopupMenuItem(
-                      value: "delete",
+                      value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete, size: 20, color: Colors.red),
-                          SizedBox(width: 8),
-                          Text("Delete Session"),
+                          Icon(Icons.delete_outline_rounded,
+                              size: 18, color: AppColors.danger),
+                          SizedBox(width: 10),
+                          Text('Delete session',
+                              style: TextStyle(color: AppColors.danger)),
                         ],
                       ),
                     ),
@@ -300,48 +229,36 @@ class _PTSessionsScreenState extends State<PTSessionsScreen> {
     );
   }
 
-  Widget _badge(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 10, color: Colors.white),
-      ),
-    );
-  }
-
-  // DELETE CONFIRMATION
   void _confirmDelete(
-      BuildContext context, PTProvider provider, PTSession session) {
+    BuildContext context,
+    PTProvider provider,
+    PTSession session,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text("Delete Session?"),
-        content: const Text("This action cannot be undone."),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete session?'),
+        content: const Text('This session record will be permanently removed.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
               await provider.deleteSession(session);
-
               if (context.mounted) {
-                Navigator.pop(context);
-
+                Navigator.pop(dialogCtx);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Session deleted successfully")),
+                  const SnackBar(content: Text('Session deleted.')),
                 );
               }
             },
-            child: const Text("Delete", style: TextStyle(color: Colors.white)),
+            child: const Text('Delete'),
           ),
         ],
       ),
